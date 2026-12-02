@@ -9,6 +9,7 @@ import {
   Clock3,
   ChevronDown,
 } from "lucide-react";
+import { SystemLogs } from "@/components/system-logs";
 import { services } from "@/data/mock-data";
 import { Badge, DemoNote, PageHeading } from "@/components/ui";
 import { useDemo } from "@/components/demo-provider";
@@ -148,6 +149,7 @@ export default function StatusPage() {
           </div>
         )}
       </section>
+      <SystemLogs />
       <p className="status-disclaimer">
         <Activity size={15} />
         All service indicators, uptime percentages, and incidents are fictional

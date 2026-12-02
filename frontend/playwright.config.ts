@@ -6,7 +6,10 @@ export default defineConfig({
   workers: 1,
   timeout: 30000,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:3000", trace: "retain-on-failure" },
+  use: {
+    baseURL: process.env.RESOLVE_E2E_BASE_URL ?? "http://127.0.0.1:3110",
+    trace: "retain-on-failure",
+  },
   projects: [
     {
       name: "desktop",
@@ -20,10 +23,12 @@ export default defineConfig({
       use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" },
     },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://127.0.0.1:3000",
-    reuseExistingServer: !process.env.CI,
-    timeout: 60000,
-  },
+  webServer: process.env.RESOLVE_E2E_BASE_URL
+    ? undefined
+    : {
+        command: "npm run dev -- --port 3110",
+        url: "http://127.0.0.1:3110",
+        reuseExistingServer: false,
+        timeout: 60000,
+      },
 });

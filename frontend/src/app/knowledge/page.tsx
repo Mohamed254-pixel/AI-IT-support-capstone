@@ -15,11 +15,17 @@ import {
   Search,
   Check,
 } from "lucide-react";
-import { articles } from "@/data/mock-data";
+import {
+  useResource,
+  DataState,
+  DatabaseNote,
+  Pagination,
+} from "@/components/backend-provider";
+import { request, queryString } from "@/lib/api/client";
+import type { Page, KnowledgeRecord, SearchResult } from "@/lib/api/types";
 import { categories, type Article } from "@/lib/types";
 import {
   Badge,
-  DemoNote,
   Dialog,
   EmptyState,
   PageHeading,
@@ -42,20 +48,43 @@ function KnowledgeContent() {
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [category, setCategory] = useState("All articles");
   const [selected, setSelected] = useState<Article | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [semantic, setSemantic] = useState<SearchResult | null>(null);
+  const [semanticError, setSemanticError] = useState("");
+  const [searching, setSearching] = useState(false);
+  const resource = useResource<Page<KnowledgeRecord>>(
+    `knowledge?${queryString({ q: query, category: category === "All articles" ? undefined : category, limit: 12, offset })}`,
+  );
   const [dismissed, setDismissed] = useState(false);
   const [helpful, setHelpful] = useState<string[]>([]);
-  const article =
-    selected ??
-    (!dismissed
-      ? articles.find((item) => item.id === params.get("article"))
-      : null);
-  const visible = articles.filter(
-    (item) =>
-      `${item.title} ${item.summary} ${item.category}`
-        .toLowerCase()
-        .includes(query.toLowerCase()) &&
-      (category === "All articles" || item.category === category),
+  const detail = useResource<KnowledgeRecord>(
+    !dismissed && params.get("article")
+      ? `knowledge/${encodeURIComponent(params.get("article")!)}`
+      : null,
   );
+  const article = selected ?? detail.data;
+  const visible = resource.data?.items ?? [];
+  async function semanticSearch() {
+    setSearching(true);
+    setSemanticError("");
+    setSemantic(null);
+    try {
+      setSemantic(
+        await request<SearchResult>("knowledge/search", {
+          method: "POST",
+          body: JSON.stringify({
+            query,
+            topK: 3,
+            ...(category !== "All articles" ? { category } : {}),
+          }),
+        }),
+      );
+    } catch (cause) {
+      setSemanticError((cause as Error).message);
+    } finally {
+      setSearching(false);
+    }
+  }
   return (
     <>
       <PageHeading
@@ -63,10 +92,8 @@ function KnowledgeContent() {
         title="A little knowledge. A lot less friction."
         description="Practical guides to help you solve everyday IT problems with confidence."
       />
-      <DemoNote>
-        Sample documentation · These guides are illustrative, not company
-        policy.
-      </DemoNote>
+      <DatabaseNote />
+      <DataState {...detail} retry={detail.reload} />
       <section className="knowledge-search-hero">
         <div className="knowledge-hero-icon">
           <BookOpen size={26} />
@@ -76,17 +103,83 @@ function KnowledgeContent() {
         <SearchField
           label="Search articles"
           value={query}
-          onChange={setQuery}
+          onChange={(value) => {
+            setQuery(value);
+            setOffset(0);
+            setSemantic(null);
+            setSemanticError("");
+          }}
           placeholder="Try “VPN”, “Outlook”, or “password”…"
         />
+        <button
+          className="button primary"
+          disabled={searching || query.trim().length < 3}
+          onClick={semanticSearch}
+        >
+          {searching ? "Searching vectors…" : "Semantic search"}
+        </button>
+        <p className="muted text-sm">
+          Text filtering updates as you type. Semantic search retrieves source
+          passages with pgvector; it does not generate an AI answer.
+        </p>
       </section>
+      {semanticError && (
+        <p role="alert" className="callout">
+          {semanticError}
+        </p>
+      )}
+      {semantic && (
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Semantic matches</h2>
+              <p>
+                {semantic.embeddingModel} · cosine distance (lower is closer)
+              </p>
+            </div>
+          </div>
+          {!semantic.results.length && (
+            <p className="callout">No matching source passages.</p>
+          )}
+          {semantic.results.map((hit) => (
+            <div className="callout" key={hit.chunkId}>
+              <button
+                className="text-button"
+                onClick={async () => {
+                  try {
+                    setSelected(
+                      await request<KnowledgeRecord>(
+                        `knowledge/${encodeURIComponent(hit.documentId)}`,
+                      ),
+                    );
+                  } catch (cause) {
+                    setSemanticError((cause as Error).message);
+                  }
+                }}
+              >
+                {hit.title}
+              </button>
+              <p>{hit.text}</p>
+              <small>
+                {hit.sourceReference} · cosine distance{" "}
+                {hit.distance.toFixed(4)}
+              </small>
+            </div>
+          ))}
+        </section>
+      )}
+      <DataState {...resource} retry={resource.reload} />
       <div className="knowledge-tabs" aria-label="Knowledge categories">
         {["All articles", ...categories].map((item) => (
           <button
             key={item}
             className={category === item ? "selected" : ""}
             aria-pressed={category === item}
-            onClick={() => setCategory(item)}
+            onClick={() => {
+              setCategory(item);
+              setOffset(0);
+              setSemantic(null);
+            }}
           >
             {item}
           </button>
@@ -98,58 +191,60 @@ function KnowledgeContent() {
             ? "Explore the knowledge base"
             : `${category} guides`}
         </h2>
-        <span>{visible.length} articles</span>
+        <span>{resource.data?.total ?? "—"} articles</span>
       </div>
-      {visible.length ? (
-        <div className="article-grid">
-          {visible.map((item) => {
-            const Icon = icons[item.category];
-            return (
+      {resource.data &&
+        (visible.length ? (
+          <div className="article-grid">
+            {visible.map((item) => {
+              const Icon = icons[item.category];
+              return (
+                <button
+                  className="article-card"
+                  key={item.id}
+                  onClick={() => {
+                    setSelected(item);
+                    setDismissed(true);
+                  }}
+                >
+                  <span
+                    className={`article-icon category-${item.category.toLowerCase()}`}
+                  >
+                    <Icon size={23} />
+                  </span>
+                  <Badge>{item.category}</Badge>
+                  <h3>{item.title}</h3>
+                  <p>{item.summary}</p>
+                  <div className="article-meta">
+                    <span>
+                      <Clock3 size={13} />
+                      {item.readMinutes} min read
+                    </span>
+                    <span>Updated {shortDate(item.updatedAt)}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            title="No matching guides"
+            description="Try another topic or browse all stored articles."
+            action={
               <button
-                className="article-card"
-                key={item.id}
+                className="button secondary"
                 onClick={() => {
-                  setSelected(item);
-                  setDismissed(true);
+                  setQuery("");
+                  setCategory("All articles");
                 }}
               >
-                <span
-                  className={`article-icon category-${item.category.toLowerCase()}`}
-                >
-                  <Icon size={23} />
-                </span>
-                <Badge>{item.category}</Badge>
-                <h3>{item.title}</h3>
-                <p>{item.summary}</p>
-                <div className="article-meta">
-                  <span>
-                    <Clock3 size={13} />
-                    {item.readMinutes} min read
-                  </span>
-                  <span>Updated {shortDate(item.updatedAt)}</span>
-                </div>
+                <Search size={15} />
+                Show all articles
               </button>
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState
-          title="No matching guides"
-          description="Try another topic or browse all sample articles."
-          action={
-            <button
-              className="button secondary"
-              onClick={() => {
-                setQuery("");
-                setCategory("All articles");
-              }}
-            >
-              <Search size={15} />
-              Show all articles
-            </button>
-          }
-        />
-      )}
+            }
+          />
+        ))}
+      {resource.data && <Pagination {...resource.data} onChange={setOffset} />}
       <section className="knowledge-cta">
         <span className="soft-icon">
           <BookOpen size={22} />
@@ -175,9 +270,14 @@ function KnowledgeContent() {
           <>
             <div className="article-detail-heading">
               <Badge tone="blue">{article.category}</Badge>
-              <Badge>Sample guide</Badge>
+              <Badge>PostgreSQL guide · synthetic</Badge>
               <h2>{article.title}</h2>
               <p>{article.summary}</p>
+              {"sourceReference" in article && (
+                <p className="muted text-sm">
+                  Source: {String(article.sourceReference)}
+                </p>
+              )}
               <span className="muted text-sm">
                 {article.readMinutes} min read · Updated{" "}
                 {shortDate(article.updatedAt)}
@@ -204,7 +304,9 @@ function KnowledgeContent() {
                 disabled={helpful.includes(article.id)}
                 onClick={() => {
                   setHelpful([...helpful, article.id]);
-                  notify("Thank you. Your demo article feedback was recorded.");
+                  notify(
+                    "Thank you. Your browser-local article feedback was recorded.",
+                  );
                 }}
               >
                 <Check size={15} />

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   Wifi,
@@ -25,10 +24,10 @@ import {
 import { useDemo } from "@/components/demo-provider";
 import { AgentPanel } from "@/components/agent-panel";
 import { Badge, Dialog, LogoMark } from "@/components/ui";
-import { NewTicketDialog } from "@/components/tickets";
+import { NewTicketDialog, TicketDetail } from "@/components/tickets";
 import { generateReply } from "@/lib/demo-api";
 import { articles } from "@/data/mock-data";
-import type { Message } from "@/lib/types";
+import type { Message, Article, Ticket } from "@/lib/types";
 
 const prompts = [
   { title: "VPN", text: "My VPN keeps disconnecting", icon: ShieldCheck },
@@ -43,8 +42,17 @@ const prompts = [
 ];
 
 export default function Chat() {
-  const { messages, setMessages, feedback, createTicket, preferences, notify } =
-    useDemo();
+  const {
+    messages,
+    tickets,
+    setMessages,
+    feedback,
+    createTicket,
+    preferences,
+    notify,
+  } = useDemo();
+  const [demoArticle, setDemoArticle] = useState<Article | null>(null);
+  const [demoTicket, setDemoTicket] = useState<Ticket | null>(null);
   const [input, setInput] = useState("");
   const [stage, setStage] = useState(-1);
   const [busy, setBusy] = useState(false);
@@ -267,13 +275,20 @@ export default function Chat() {
                                 Sample sources
                               </span>
                               {message.reply.sources.map((id) => (
-                                <Link
+                                <button
+                                  className="text-button"
                                   key={id}
-                                  href={`/knowledge?article=${id}`}
+                                  onClick={() =>
+                                    setDemoArticle(
+                                      articles.find(
+                                        (article) => article.id === id,
+                                      ) ?? null,
+                                    )
+                                  }
                                 >
                                   {articles.find((article) => article.id === id)
                                     ?.title ?? id}
-                                </Link>
+                                </button>
                               ))}
                             </div>
                           </>
@@ -314,13 +329,21 @@ export default function Chat() {
                                 <LifeBuoy size={16} />
                                 <span>
                                   Demo ticket{" "}
-                                  <Link
-                                    href={`/tickets?ticket=${message.ticketId}`}
+                                  <button
+                                    className="text-button"
+                                    onClick={() =>
+                                      setDemoTicket(
+                                        tickets.find(
+                                          (ticket) =>
+                                            ticket.id === message.ticketId,
+                                        ) ?? null,
+                                      )
+                                    }
                                   >
                                     {message.ticketId}
-                                  </Link>{" "}
-                                  created for human support. No IT team was
-                                  contacted.
+                                  </button>{" "}
+                                  saved only in this browser. No PostgreSQL
+                                  ticket was created. No IT team was contacted.
                                 </span>
                               </>
                             )}
@@ -404,7 +427,9 @@ export default function Chat() {
           </form>
           <p className="chat-disclaimer">
             Simulated AI · Verify guidance before acting.{" "}
-            <button onClick={() => setNewTicket(true)}>Prefer a ticket?</button>
+            <button onClick={() => setNewTicket(true)}>
+              Create a database ticket?
+            </button>
           </p>
         </div>
       </section>
@@ -415,6 +440,25 @@ export default function Chat() {
         onClose={() => setAgentDrawer(false)}
       >
         {panel}
+      </Dialog>
+      <TicketDetail ticket={demoTicket} onClose={() => setDemoTicket(null)} />
+      <Dialog
+        open={!!demoArticle}
+        title="Sample guide · chat demo"
+        onClose={() => setDemoArticle(null)}
+      >
+        <h2>{demoArticle?.title}</h2>
+        <p>
+          Browser-only illustrative guide. This is not a pgvector retrieval
+          result.
+        </p>
+        <ol className="article-steps">
+          {demoArticle?.steps.map((step) => (
+            <li key={step}>
+              <p>{step}</p>
+            </li>
+          ))}
+        </ol>
       </Dialog>
       <NewTicketDialog open={newTicket} onClose={() => setNewTicket(false)} />
       <Dialog

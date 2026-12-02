@@ -2,7 +2,8 @@
 
 Local API base: `http://127.0.0.1:8000/api`. Swagger/OpenAPI: `/docs` and
 `/openapi.json`. See `backend-api-differences.md` for decisions against the frontend
-proposal read from `feature/frontend`; no frontend file or PR is changed here.
+original proposal. The implemented Next.js adapter is documented in
+[frontend/backend integration](frontend-backend-integration.md).
 
 ## Authentication and CORS
 
@@ -133,7 +134,8 @@ an explicitly configured PostgreSQL engine for isolated tests or team integratio
 Agent code can assemble prompts from hits and produce answers later; it must not
 rename retrieval output as an AI answer or invent source citations.
 
-Frontend adapters should change the prefix, unwrap paginated `items`, handle
-UUID-style IDs and real events, and display loading/error states. Keep the
-frontend's current demo intact until that integration is assigned. Chat, service
+The implemented frontend adapter changes the prefix, unwraps paginated `items`,
+handles UUID-style IDs and real events, and displays loading/error states.
+The browser accesses same-origin `/api/resolve/*`; Next uses server-only
+`FASTAPI_BASE_URL` to reach this API. Chat, service
 monitoring, preferences, authentication, and live agent SSE are not implemented.
