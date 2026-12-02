@@ -28,7 +28,7 @@ development continues. Coordinate changes through pull requests.
 
 ## Database and migrations
 
-Models will inherit from `backend.db.base.Base`. Import new model modules in
+Models inherit from `backend.db.base.Base`. Import new model modules in
 `backend/db/migrations/env.py` before generating revisions. Routes can later use
 `Depends(get_db)` from `backend.db.session` for a request-scoped SQLAlchemy session.
 Application code must explicitly commit successful writes; session close rolls
@@ -42,9 +42,10 @@ alembic revision --autogenerate -m "describe schema change"
 alembic upgrade head
 ```
 
-There are no models or schema revisions yet. The initial scaffold supports
-`alembic history` and `alembic upgrade head --sql` without a running database.
-An online migration needs a valid PostgreSQL connection.
+Task 3 adds relational models and pgvector migrations. `alembic history` and
+`alembic upgrade head --sql` run without a database; online migrations need a valid
+PostgreSQL connection and the pgvector extension installed on the server. See the
+backend architecture and integration guides for the current implementation.
 
 ## Future integration and metrics
 

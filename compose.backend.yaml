@@ -1,0 +1,21 @@
+name: resolve-capstone-backend
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: resolve-capstone-pgvector
+    environment:
+      POSTGRES_DB: resolve
+      POSTGRES_USER: resolve
+      # Local fictional-data demo only. No real passwords or production credentials.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - resolve-pgvector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resolve -d resolve"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  resolve-pgvector-data:

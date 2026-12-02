@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from backend.core.config import get_settings
+from backend.db import models  # noqa: F401 -- register every mapped table
 from backend.db.base import Base
 
 # Import future model modules here so their tables are registered in Base.metadata.
@@ -22,6 +23,16 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    supplied_connection = context.config.attributes.get("connection")
+    if supplied_connection is not None:
+        context.configure(
+            connection=supplied_connection,
+            target_metadata=target_metadata,
+            version_table_schema=context.config.attributes.get("version_table_schema"),
+        )
+        with context.begin_transaction():
+            context.run_migrations()
+        return
     engine = create_engine(str(get_settings().database_url), poolclass=pool.NullPool)
     with engine.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
