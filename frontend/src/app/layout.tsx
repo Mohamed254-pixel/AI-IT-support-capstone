@@ -1,0 +1,26 @@
+import type { Metadata } from "next";
+import { DemoProvider } from "@/components/demo-provider";
+import { AppShell } from "@/components/app-shell";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: {
+    default: "Resolve — IT support, simplified",
+    template: "%s | Resolve",
+  },
+  description:
+    "An interactive university capstone prototype for multi-agent AI IT support. All agents and service data are simulated.",
+};
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body>
+        <DemoProvider>
+          <AppShell>{children}</AppShell>
+        </DemoProvider>
+      </body>
+    </html>
+  );
+}
