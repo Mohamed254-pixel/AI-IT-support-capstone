@@ -22,6 +22,9 @@ test("all pages render without runtime errors or page overflow", async ({
     await expect(page.getByText("Loading your local preferences…")).toHaveCount(
       0,
     );
+    await expect(
+      page.getByText("Loading from PostgreSQL…", { exact: true }),
+    ).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -47,7 +50,7 @@ test("chat guides, references, workflow preview, escalation and persistence", as
   await expect(page.getByRole("dialog")).toContainText("No network requests");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page
-    .getByRole("link", { name: "Get your VPN connection back on track" })
+    .getByRole("button", { name: "Get your VPN connection back on track" })
     .click();
   await expect(page.getByRole("dialog")).toContainText("Sample guide");
   await page.getByRole("button", { name: "Close dialog" }).click();
@@ -60,19 +63,22 @@ test("chat guides, references, workflow preview, escalation and persistence", as
     path: `screenshots/${info.project.name}-chat-guidance.png`,
     fullPage: true,
   });
-  await page.getByRole("link", { name: "IT-1049", exact: true }).click();
+  await page.getByRole("button", { name: "IT-1049", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("Escalated");
+  await page.keyboard.press("Escape");
   await page.reload();
+  await page.getByRole("button", { name: "IT-1049", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("IT-1049");
 });
 
 test("create a ticket, combine filters, open details and clear no-result search", async ({
   page,
-}) => {
+}, info) => {
+  const title = `${process.env.RESOLVE_E2E_TAG ?? "Frontend review"} ${info.project.name} monitor issue`;
   await page.goto("/tickets");
   await page.getByRole("button", { name: "New ticket", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Issue title").fill("New laptop monitor issue");
+  await dialog.getByLabel("Issue title").fill(title);
   await dialog
     .getByLabel("Description", { exact: true })
     .fill("My external monitor is not detected.");
@@ -82,14 +88,33 @@ test("create a ticket, combine filters, open details and clear no-result search"
   await dialog
     .getByRole("combobox", { name: "Priority", exact: true })
     .selectOption("High");
-  await page.getByRole("button", { name: "Create demo ticket" }).click();
-  await page.getByLabel("Search tickets", { exact: true }).fill("new laptop");
+  const createdResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/resolve/tickets") &&
+      response.request().method() === "POST",
+  );
+  await page
+    .getByRole("button", { name: "Create ticket", exact: true })
+    .click();
+  const response = await createdResponse;
+  expect(response.status()).toBe(201);
+  const created = await response.json();
+  expect(created.id).toMatch(/^IT-[a-f0-9]+$/);
+  await page.getByLabel("Search tickets", { exact: true }).fill(title);
   await page.getByLabel("Ticket category").selectOption("Hardware");
   await expect(page.locator("tbody tr")).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "IT-1049 New laptop monitor issue" })
-    .click();
+  await page.getByRole("button", { name: `${created.id} ${title}` }).click();
   await expect(page.getByRole("dialog")).toContainText("Endpoint Services");
+  await page
+    .getByRole("combobox", { name: "Status", exact: true })
+    .selectOption("Resolved");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.locator(".detail-title")).toContainText("Resolved");
+  await page.goto(`/tickets?ticket=${created.id}`);
+  await expect(page.getByRole("dialog")).toContainText("Resolved");
+  await page.reload();
+  await expect(page.getByRole("dialog")).toContainText(title);
+  await expect(page.locator(".detail-title")).toContainText("Resolved");
   await page.keyboard.press("Escape");
   await page
     .getByLabel("Search tickets", { exact: true })
@@ -99,7 +124,10 @@ test("create a ticket, combine filters, open details and clear no-result search"
     .getByRole("button", { name: "Clear filters", exact: true })
     .first()
     .click();
-  await expect(page.locator("tbody tr")).toHaveCount(11);
+  await expect(page.locator("tbody tr")).toHaveCount(20);
+  const first = await page.locator("tbody tr").first().innerText();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator("tbody tr").first()).not.toHaveText(first);
 });
 
 test("navigation, knowledge search, article feedback, and settings save", async ({
@@ -110,8 +138,8 @@ test("navigation, knowledge search, article feedback, and settings save", async 
     await page.getByRole("button", { name: "Open navigation" }).click();
   await page.locator('nav a[href="/knowledge"]:visible').click();
   await page.getByLabel("Search articles", { exact: true }).fill("Outlook");
-  await expect(page.locator(".article-card")).toHaveCount(1);
-  await page.locator(".article-card").click();
+  await expect(page.locator(".article-card").first()).toBeVisible();
+  await page.locator(".article-card").first().click();
   await page.getByRole("button", { name: "This was helpful" }).click();
   await expect(
     page.getByRole("button", { name: "Thanks for your feedback" }),
@@ -174,6 +202,9 @@ test("narrow mobile layout remains usable", async ({ page }) => {
   ]) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByText("Loading from PostgreSQL…", { exact: true }),
+    ).toHaveCount(0);
     const overflow = await page.evaluate(() =>
       [...document.querySelectorAll("body *")]
         .filter((element) => {
@@ -232,9 +263,9 @@ test("dashboard export, chart periods, notifications, workspace help and global 
     /Previous 7 days/,
   );
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export tickets" }).click();
+  await page.getByRole("button", { name: "Export recent tickets" }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe("resolve-demo-tickets.json");
+  expect(download.suggestedFilename()).toBe("resolve-recent-tickets.json");
   await page
     .getByRole("button", { name: "Notifications", exact: true })
     .click();
@@ -271,6 +302,78 @@ test("dashboard export, chart periods, notifications, workspace help and global 
     await expect(
       page.getByRole("searchbox", { name: "Search articles", exact: true }),
     ).toHaveValue("VPN");
-    await expect(page.locator(".article-card:visible")).toHaveCount(1);
+    await expect(page.locator(".article-card:visible").first()).toBeVisible();
   }
+});
+
+test("real metrics, knowledge retrieval, logs and backend validation", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const metrics = await (
+    await page.request.get("/api/resolve/dashboard/metrics")
+  ).json();
+  await expect(page.locator(".stat-card").first()).toContainText(
+    String(metrics.totalTickets),
+  );
+  expect(metrics.measuredFromDatabase).toBe(true);
+  await page.goto("/knowledge");
+  await expect(page.locator(".article-card")).toHaveCount(12);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator(".article-card")).toHaveCount(6);
+  await page
+    .getByLabel("Search articles", { exact: true })
+    .fill("Why does my VPN keep disconnecting?");
+  await page
+    .getByRole("button", { name: "Semantic search", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Semantic matches" }),
+  ).toBeVisible({ timeout: 60000 });
+  const matches = page
+    .locator("section.panel")
+    .filter({ has: page.getByRole("heading", { name: "Semantic matches" }) });
+  await expect(matches).toContainText("sentence-transformers/all-MiniLM-L6-v2");
+  await expect(matches).toContainText("synthetic://knowledge/");
+  await matches.getByRole("button").first().click();
+  await expect(page.getByRole("dialog")).toContainText("Source:");
+  await page.goto("/status");
+  await expect(page.locator("tbody tr")).toHaveCount(10);
+  await page
+    .getByRole("combobox", { name: "Severity", exact: true })
+    .selectOption("Error");
+  await expect(page.locator("tbody tr").first()).toContainText("Error");
+  const invalid = await page.request.post("/api/resolve/tickets", {
+    data: { title: "x" },
+  });
+  expect(invalid.status()).toBe(422);
+  expect((await invalid.json()).error.fields).toHaveProperty(["body.title"]);
+});
+
+test("backend failure, retry, loading and empty states do not fall back to samples", async ({
+  page,
+}) => {
+  await page.route("**/api/resolve/tickets?**", (route) =>
+    route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: { message: "Backend offline for test", fields: {} },
+      }),
+    }),
+  );
+  await page.goto("/tickets");
+  await expect(page.locator(".callout[role=alert]")).toContainText(
+    "Backend offline for test",
+  );
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+  await page.unroute("**/api/resolve/tickets?**");
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(20);
+  await page
+    .getByLabel("Search tickets", { exact: true })
+    .fill("no-such-ticket-unique-empty-case");
+  await expect(
+    page.getByText("No tickets found", { exact: true }),
+  ).toBeVisible();
 });

@@ -3968,3 +3968,31 @@ svg {
     transition: none !important;
   }
 }
+
+/* Database integration controls retain the existing workspace visual language. */
+.ticket-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+.pagination-actions {
+  display: flex;
+  gap: 8px;
+}
+.ticket-title span {
+  overflow-wrap: anywhere;
+}
+.table-scroll {
+  max-width: 100%;
+}
+.callout small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .pagination-actions .button {
+    padding: 8px;
+  }
+}

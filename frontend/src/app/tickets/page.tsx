@@ -10,25 +10,27 @@ import {
   CircleCheck,
   CornerUpRight,
 } from "lucide-react";
-import { useDemo } from "@/components/demo-provider";
 import {
-  DemoNote,
-  EmptyState,
-  PageHeading,
-  SearchField,
-  Select,
-} from "@/components/ui";
+  useBackend,
+  useResource,
+  DataState,
+  DatabaseNote,
+  Pagination,
+} from "@/components/backend-provider";
+import { LiveTicketDetail } from "@/components/live-ticket-detail";
+import { queryString } from "@/lib/api/client";
+import { ticketView, type Page, type TicketRecord } from "@/lib/api/types";
+import { EmptyState, PageHeading, SearchField, Select } from "@/components/ui";
 import {
   NewTicketDialog,
   TicketCountBadge,
-  TicketDetail,
   TicketTable,
 } from "@/components/tickets";
-import { filterTickets } from "@/lib/demo-api";
 import { categories, type Ticket } from "@/lib/types";
 
 function TicketsContent() {
-  const { tickets } = useDemo();
+  const { revision, metrics } = useBackend();
+  const [offset, setOffset] = useState(0);
   const params = useSearchParams();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("All statuses");
@@ -36,10 +38,19 @@ function TicketsContent() {
   const [selected, setSelected] = useState<Ticket | null>(null);
   const [dismissedParam, setDismissedParam] = useState(false);
   const [create, setCreate] = useState(false);
-  const visible = filterTickets(tickets, query, status, category);
-  const deepLinked = !dismissedParam
-    ? (tickets.find((ticket) => ticket.id === params.get("ticket")) ?? null)
-    : null;
+  const resource = useResource<Page<TicketRecord>>(
+    `tickets?${queryString({ q: query, status: status === "All statuses" ? undefined : status, category: category === "All categories" ? undefined : category, limit: 20, offset })}`,
+    revision,
+  );
+  const visible = resource.data?.items.map(ticketView) ?? [];
+  const deepLinked = !dismissedParam ? params.get("ticket") : null;
+  const counts: Record<string, number | undefined> = {
+    "All statuses": metrics?.totalTickets,
+    Open: metrics?.openTickets,
+    "In progress": metrics?.inProgressTickets,
+    Resolved: metrics?.resolvedTickets,
+    Escalated: metrics?.escalatedTickets,
+  };
   const tabs = [
     { name: "All statuses", label: "All tickets", icon: TicketIcon },
     { name: "Open", label: "Open", icon: CircleDot },
@@ -48,6 +59,7 @@ function TicketsContent() {
     { name: "Escalated", label: "Escalated", icon: CornerUpRight },
   ];
   function clear() {
+    setOffset(0);
     setQuery("");
     setStatus("All statuses");
     setCategory("All categories");
@@ -65,26 +77,22 @@ function TicketsContent() {
           </button>
         }
       />
-      <DemoNote>
-        Sample tickets and browser-local requests · No real support requests are
-        submitted.
-      </DemoNote>
+      <DatabaseNote />
       <section className="panel tickets-panel">
         <div className="ticket-tabs" aria-label="Filter tickets by status">
           {tabs.map(({ name, label, icon: Icon }) => (
             <button
               key={name}
               aria-pressed={status === name}
-              onClick={() => setStatus(name)}
+              onClick={() => {
+                setStatus(name);
+                setOffset(0);
+              }}
               className={status === name ? "selected" : ""}
             >
               <Icon size={15} />
               {label}
-              <span>
-                {name === "All statuses"
-                  ? tickets.length
-                  : tickets.filter((ticket) => ticket.status === name).length}
-              </span>
+              <span>{counts[name] ?? "—"}</span>
             </button>
           ))}
         </div>
@@ -93,13 +101,19 @@ function TicketsContent() {
             label="Search tickets"
             placeholder="Search by ticket, title, or team…"
             value={query}
-            onChange={setQuery}
+            onChange={(value) => {
+              setQuery(value);
+              setOffset(0);
+            }}
           />
           <Select
             label="Ticket category"
             options={["All categories", ...categories]}
             value={category}
-            onChange={setCategory}
+            onChange={(value) => {
+              setCategory(value);
+              setOffset(0);
+            }}
           />
           {(query ||
             category !== "All categories" ||
@@ -110,25 +124,30 @@ function TicketsContent() {
             </button>
           )}
         </div>
-        {visible.length ? (
-          <TicketTable tickets={visible} onSelect={setSelected} />
-        ) : (
-          <EmptyState
-            title="No tickets found"
-            description="Try a different search or clear your filters."
-            action={
-              <button className="button secondary" onClick={clear}>
-                Clear filters
-              </button>
-            }
-          />
-        )}
+        <DataState {...resource} retry={resource.reload} />
+        {resource.data &&
+          (visible.length ? (
+            <TicketTable tickets={visible} onSelect={setSelected} />
+          ) : (
+            <EmptyState
+              title="No tickets found"
+              description="Try a different search or clear your filters."
+              action={
+                <button className="button secondary" onClick={clear}>
+                  Clear filters
+                </button>
+              }
+            />
+          ))}
         <div className="table-footer">
           <span>
-            Showing {visible.length} of {tickets.length} tickets
+            Showing {visible.length} of {resource.data?.total ?? "—"} tickets
           </span>
           <TicketCountBadge count={visible.length} />
         </div>
+        {resource.data && (
+          <Pagination {...resource.data} onChange={setOffset} />
+        )}
       </section>
       <div className="ticket-help">
         <span className="soft-icon">
@@ -143,8 +162,8 @@ function TicketsContent() {
         </div>
       </div>
       <NewTicketDialog open={create} onClose={() => setCreate(false)} />
-      <TicketDetail
-        ticket={selected ?? deepLinked}
+      <LiveTicketDetail
+        id={selected?.id ?? deepLinked}
         onClose={() => {
           setSelected(null);
           setDismissedParam(true);

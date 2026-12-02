@@ -2,15 +2,16 @@
 
 Resolve is a six-person university project for reporting IT problems, finding
 company-documentation guidance, automating approved support tasks, and escalating
-to human IT staff. This branch implements the **backend, data engineering, and
-retrieval foundation**. It does not implement the agents, MCP automation, real
+to human IT staff. The frontend now connects to the **backend, data engineering, and
+retrieval foundation** through a server-side Next.js adapter. It does not implement the agents, MCP automation, real
 authentication, or language-model answer generation.
 
 ## Current architecture
 
 ```mermaid
 flowchart LR
-  UI[Next.js prototype — separate frontend PR] --> API[FastAPI local demo API]
+  UI[Next.js Resolve website] --> BFF[Next Route Handler /api/resolve]
+  BFF --> API[FastAPI local demo API]
   API --> PG[(PostgreSQL + pgvector)]
   RAW[Original synthetic JSONL] --> VALIDATE[Validate / normalize / deduplicate]
   VALIDATE --> LOAD[Transactional SQLAlchemy ingestion]
@@ -63,6 +64,21 @@ After caching, set `HF_HUB_OFFLINE=1` to use it without Hugging Face network acc
 If you already have PostgreSQL running, configure the URL and apply the same
 migrations; Docker is optional. No tables are created at API startup.
 
+## Run the website
+
+After starting FastAPI above, use a second terminal:
+
+```sh
+cd frontend
+npm ci
+cp -n .env.example .env.local
+npm run dev
+```
+
+Open <http://127.0.0.1:3000>. The server-only `FASTAPI_BASE_URL` points to
+`http://127.0.0.1:8000`. Database tickets persist across browser reloads; no
+localStorage migration or mock fallback occurs. See [frontend setup and tests](frontend/README.md).
+
 ## API
 
 | Method | Endpoint | Behavior |
@@ -80,9 +96,10 @@ migrations; Docker is optional. No tables are created at API startup.
 | POST | `/api/feedback` | Validated rating/outcome linked to a ticket or interaction |
 
 JSON uses camelCase. Lists return `{items,total,limit,offset}` with a maximum page
-size of 100. Error envelopes omit raw submitted values and database details. The
-frontend remains simulated on its separate branch/PR. See [API integration](docs/backend-integration.md)
-and [contract decisions](docs/backend-api-differences.md) before replacing mocks.
+size of 100. Error envelopes omit raw submitted values and database details. The frontend uses these routes for tickets, metrics, knowledge retrieval and logs.
+See [frontend local startup](frontend/README.md), [implemented contracts](frontend/docs/api-contracts.md),
+and [integration guide](docs/frontend-backend-integration.md). Chat/agents and service-health
+indicators remain explicitly simulated.
 
 ## Synthetic data and ingestion
 

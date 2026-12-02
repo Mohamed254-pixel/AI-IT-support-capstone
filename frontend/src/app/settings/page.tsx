@@ -167,11 +167,13 @@ function SettingsForm({ initial }: { initial: Preferences }) {
           </div>
           <div className="config-row">
             <span>Data persistence</span>
-            <strong>Local browser storage</strong>
+            <strong>Tickets in PostgreSQL; preferences in this browser</strong>
           </div>
           <div className="config-row">
             <span>Backend connection</span>
-            <strong>Not connected</strong>
+            <strong>
+              FastAPI via server adapter · see data pages for errors
+            </strong>
           </div>
           <div className="callout">
             <ShieldCheck size={18} />
@@ -185,8 +187,8 @@ function SettingsForm({ initial }: { initial: Preferences }) {
             <div>
               <strong>Start with a clean workspace</strong>
               <p>
-                Restore sample tickets, preferences, and the chat welcome
-                screen.
+                Reset browser-only chat demos and preferences. PostgreSQL
+                tickets are preserved.
               </p>
             </div>
             <button
@@ -206,8 +208,9 @@ function SettingsForm({ initial }: { initial: Preferences }) {
         onClose={() => setConfirm(false)}
       >
         <p className="muted">
-          Your locally created tickets, chat messages, and saved preferences
-          will be replaced with the original sample data. This cannot be undone.
+          Your browser-only demo tickets, chat messages, and saved preferences
+          will be reset. Tickets stored in PostgreSQL will remain. This local
+          reset cannot be undone.
         </p>
         <div className="dialog-actions">
           <button

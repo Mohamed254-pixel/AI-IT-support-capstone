@@ -21,49 +21,65 @@ import {
   Download,
 } from "lucide-react";
 import { useDemo } from "@/components/demo-provider";
-import { Badge, DemoNote, LogoMark, PageHeading } from "@/components/ui";
-import {
-  NewTicketDialog,
-  TicketDetail,
-  TicketTable,
-} from "@/components/tickets";
+import { Badge, LogoMark, PageHeading } from "@/components/ui";
+import { NewTicketDialog, TicketTable } from "@/components/tickets";
 import { activity, weeklyTrend } from "@/data/mock-data";
+import {
+  useBackend,
+  useResource,
+  DataState,
+  DatabaseNote,
+} from "@/components/backend-provider";
+import { LiveTicketDetail } from "@/components/live-ticket-detail";
+import {
+  ticketView,
+  type Metrics,
+  type Page,
+  type TicketRecord,
+} from "@/lib/api/types";
 import type { Ticket } from "@/lib/types";
 
 export default function Overview() {
-  const { tickets, preferences } = useDemo();
+  const { preferences } = useDemo();
+  const { revision } = useBackend();
+  const metrics = useResource<Metrics>("dashboard/metrics", revision);
+  const recent = useResource<Page<TicketRecord>>(
+    "tickets?limit=4&offset=0",
+    revision,
+  );
+  const tickets = recent.data?.items.map(ticketView) ?? [];
   const [newTicket, setNewTicket] = useState(false);
   const [selected, setSelected] = useState<Ticket | null>(null);
   const [period, setPeriod] = useState("Last 7 days");
   const stats = [
     {
       title: "Total tickets",
-      value: tickets.length,
+      value: metrics.data?.totalTickets,
       icon: TicketIcon,
-      text: "All demo workspace tickets",
+      text: "All persisted workspace tickets",
       tone: "blue",
     },
     {
       title: "Open tickets",
-      value: tickets.filter(
-        (t) => t.status === "Open" || t.status === "In progress",
-      ).length,
+      value: metrics.data
+        ? metrics.data.openTickets + metrics.data.inProgressTickets
+        : undefined,
       icon: CircleDot,
       text: "Includes tickets in progress",
       tone: "amber",
     },
     {
       title: "Resolved tickets",
-      value: tickets.filter((t) => t.status === "Resolved").length,
+      value: metrics.data?.resolvedTickets,
       icon: CircleCheck,
       text: "Issues marked as resolved",
       tone: "green",
     },
     {
       title: "Escalated tickets",
-      value: tickets.filter((t) => t.status === "Escalated").length,
+      value: metrics.data?.escalatedTickets,
       icon: CornerUpRight,
-      text: "Routed to a support specialist",
+      text: "Marked for specialist review; no notification",
       tone: "purple",
     },
   ];
@@ -82,7 +98,7 @@ export default function Overview() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = "resolve-demo-tickets.json";
+    anchor.download = "resolve-recent-tickets.json";
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -94,9 +110,13 @@ export default function Overview() {
         description="A clearer view of your IT support. A faster way to move forward."
         action={
           <>
-            <button className="button secondary" onClick={exportTickets}>
+            <button
+              className="button secondary"
+              onClick={exportTickets}
+              disabled={!recent.data}
+            >
               <Download size={16} />
-              Export tickets
+              Export recent tickets
             </button>
             <button
               className="button primary"
@@ -108,7 +128,8 @@ export default function Overview() {
           </>
         }
       />
-      <DemoNote />
+      <DatabaseNote />
+      <DataState {...metrics} retry={metrics.reload} />
       <section className="welcome-banner">
         <div className="welcome-copy">
           <Badge tone="blue">
@@ -156,7 +177,7 @@ export default function Overview() {
           </div>
         </div>
       </section>
-      <section className="stats-grid" aria-label="Demo ticket statistics">
+      <section className="stats-grid" aria-label="Database ticket statistics">
         {stats.map(({ title, value, icon: Icon, text, tone }) => (
           <div className="stat-card" key={title}>
             <div className="stat-top">
@@ -166,7 +187,7 @@ export default function Overview() {
               </span>
             </div>
             <strong className="stat-value">
-              {value.toString().padStart(2, "0")}
+              {value === undefined ? "—" : value.toString().padStart(2, "0")}
             </strong>
             <p>{text}</p>
           </div>
@@ -294,7 +315,7 @@ export default function Overview() {
         <div className="panel-heading">
           <div>
             <h2>
-              Recent tickets <Badge>{tickets.length}</Badge>
+              Recent tickets <Badge>{metrics.data?.totalTickets ?? "—"}</Badge>
             </h2>
             <p>Stay on top of the requests that matter.</p>
           </div>
@@ -302,7 +323,15 @@ export default function Overview() {
             View all tickets
           </Link>
         </div>
-        <TicketTable tickets={tickets.slice(0, 4)} onSelect={setSelected} />
+        <DataState {...recent} retry={recent.reload} />
+        {recent.data &&
+          (tickets.length ? (
+            <TicketTable tickets={tickets} onSelect={setSelected} />
+          ) : (
+            <p className="callout">
+              No tickets yet. Create your first request.
+            </p>
+          ))}
       </section>
       <div className="dashboard-lower">
         <section className="panel">
@@ -338,7 +367,7 @@ export default function Overview() {
           <div className="panel-heading">
             <div>
               <h2>Common IT problems</h2>
-              <p>Based on the current demo ticket list.</p>
+              <p>Based on the latest four database tickets only.</p>
             </div>
             <Zap size={18} className="muted" />
           </div>
@@ -359,7 +388,7 @@ export default function Overview() {
                   <span className="issue-track">
                     <span
                       style={{
-                        width: `${Math.max(5, (count / tickets.length) * 100)}%`,
+                        width: `${Math.max(5, (count / Math.max(1, tickets.length)) * 100)}%`,
                       }}
                     />
                   </span>
@@ -375,7 +404,10 @@ export default function Overview() {
         <Link href="/chat">Let’s solve something</Link>
       </div>
       <NewTicketDialog open={newTicket} onClose={() => setNewTicket(false)} />
-      <TicketDetail ticket={selected} onClose={() => setSelected(null)} />
+      <LiveTicketDetail
+        id={selected?.id ?? null}
+        onClose={() => setSelected(null)}
+      />
     </>
   );
 }

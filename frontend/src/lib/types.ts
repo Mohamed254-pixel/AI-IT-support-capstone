@@ -19,7 +19,7 @@ export interface Ticket {
   status: TicketStatus;
   createdAt: string;
   team: string;
-  origin: "sample" | "demo";
+  origin: "sample" | "demo" | "database";
 }
 export interface CreateTicketRequest {
   title: string;

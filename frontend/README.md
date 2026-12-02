@@ -1,147 +1,126 @@
-# Resolve — IT support, simplified
+# Resolve frontend
 
-An interactive frontend prototype for the **Multi-Agent AI System for IT Support**
-capstone. Built with Next.js App Router, React, TypeScript, Tailwind CSS, and Lucide.
-The Python backend is independent and unchanged.
+Next.js App Router, React, TypeScript, Tailwind CSS, and Lucide. Dashboard counts,
+tickets, approved knowledge documents, semantic retrieval, and stored logs use the
+real FastAPI/PostgreSQL backend. There is no automatic mock fallback.
 
-## Start locally
+## Local startup
 
-Use Node.js 22 LTS or newer (verified with Node 24) and npm:
+Use Python 3.11+, Node 22+ and Docker Compose. From the repository root, prepare
+PostgreSQL and the pinned local embedding model once:
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev,rag]'
+cp -n .env.example .env
+docker compose -f compose.backend.yaml up -d
+alembic upgrade head
+python -m scripts.generate_data
+python -m scripts.ingest
+uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Preserve existing environment files; edit configuration instead of overwriting.
+In another terminal:
 
 ```sh
 cd frontend
 npm ci
+cp -n .env.example .env.local
 npm run dev
 ```
 
-Open <http://127.0.0.1:3000>. No `.env`, database, API key, or FastAPI server is needed.
-The development server binds to loopback only. For production locally:
+Open <http://127.0.0.1:3000>. `FASTAPI_BASE_URL` defaults to
+`http://127.0.0.1:8000`; it is a **server-only origin**, without a path or credentials.
+Restart Next after changing it. Do not use a `NEXT_PUBLIC_` database/API secret.
+The browser requests `/api/resolve/*` on its own origin. Next forwards supported
+methods to FastAPI `/api/*`, so browser CORS changes are unnecessary. FastAPI's
+existing CORS settings still apply to clients that connect directly.
 
-```sh
-npm run build
-npm start
-```
+Both servers bind to loopback. This is an unauthenticated local capstone environment,
+not a public deployment. The backend uses a configured fictional demo user; the
+Settings profile does not establish identity. No IT notifications are sent.
 
-## Pages and interactions
+## Connected pages
 
-| Route        | Features                                                                                                                                                                                           |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`          | Local ticket counts, illustrative weekly chart with period selection, sample AI performance, recent tickets/activity, common issues, JSON ticket export                                            |
-| `/chat`      | Suggested topics, typed messages, deterministic replies, typing indicator, troubleshooting cards, source links, workflow previews, resolution feedback, local escalation tickets, new conversation |
-| `/tickets`   | Search by ID/title/team, combined status/category filters, details, deep links, validated mock ticket creation                                                                                     |
-| `/knowledge` | Search, category filters, six sample articles, detail dialogs, helpful feedback, article deep links                                                                                                |
-| `/status`    | Five simulated services, illustrative uptime histories, expandable incident, sample refresh feedback                                                                                               |
-| `/settings`  | Local profile, notification indicator, agent-panel preference, compact tables, save and reset confirmation                                                                                         |
+| Page      | PostgreSQL-backed behavior                                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Overview  | Actual global counts, four recent tickets, JSON export of those four records, common categories within those records               |
+| Tickets   | Server filtering, 20-row pagination, deep-linked detail reads, server-generated IDs, creation, field/status updates, event history |
+| Knowledge | Approved articles, text/category filters, 12-row pagination, article deep links, semantic search with top-three source passages    |
+| Status    | Separate 10-row stored-log table with service/severity filters and refresh; service-health cards remain simulated                  |
 
-Shared navigation includes a desktop sidebar, mobile navigation dialog, desktop
-knowledge search, notifications, workspace information, and help resources. Native
-modal dialogs support focus handling and Escape. Keyboard focus indicators,
-reduced-motion support, accessible control names, and keyboard chat submission are
-included. Enter sends; Shift+Enter adds a line. Mobile tables scroll internally.
+A successful create/update is committed by FastAPI before the UI refreshes. Browser
+reloads and Settings resets do not delete database tickets. Existing browser-local
+tickets are never silently uploaded. Network/database failures show an error with
+retry; empty responses show an empty state. Forms retain input on failures and
+disable duplicate submissions while saving. If a write times out, refresh tickets
+before retrying: the backend does not yet support idempotency keys.
 
-## What is simulated
+Semantic search returns evidence, **not an AI answer**. Source references are text
+labels; cosine distance is labeled and lower means closer. The pinned
+`sentence-transformers/all-MiniLM-L6-v2` model uses 384 dimensions. Its first download
+requires internet; cached inference requires no paid API. See the root README.
 
-- No LLM, LangGraph, RAG search, embeddings, ChromaDB, MCP tool, or backend request runs.
-- Chat uses keyword classification and fixed sample guides. Unknown questions receive
-  a clarification prompt. Identical messages produce identical replies.
-- Agent activity is a timer-based illustration, clearly labeled as simulated.
-- Diagnostic previews show sample results without inspecting devices or networks.
-- Ten fictional tickets and six sample articles seed the workspace. New tickets and
-  escalation requests stay in this browser and never contact an IT team.
-- Dashboard ticket counts derive from current local tickets. Trends, AI performance,
-  activity notifications, and service health are separately labeled illustrative data.
-- Profiles do not authenticate users. The notification preference controls only the
-  sample unread indicator and sends no notifications.
+## Explicitly simulated/local features
 
-Tickets, conversations/feedback, and saved preferences persist in `localStorage`
-under `resolve-capstone-demo-v1`. Article feedback and service refresh feedback
-last for the current page session. Reset in Settings restores the original data.
-If browser storage is unavailable, the app works in memory for the current session.
-Do not enter real credentials or company information.
+Chat replies, four-agent animation, troubleshooting previews, and chat escalation
+remain deterministic browser-only demos. Chat source buttons open illustrative
+local guides; demo ticket buttons open local details. They do not enter the real
+ticket list. Chat's separate “Prefer a ticket?” form explicitly saves to PostgreSQL.
+Weekly charts, AI performance, activity notifications, and service-health cards
+remain labeled illustrative. They are not database-derived measurements or live
+monitoring. Settings and chat feedback use localStorage; article helpful feedback
+lasts for the current page session. Settings reset affects only local demo state.
 
 ## Structure
 
 ```text
-frontend/
-├── .gitignore
-├── .prettierignore
-├── AGENTS.md                 # Next.js-generated development guidance
-├── README.md
-├── docs/api-contracts.md
-├── e2e/support.spec.ts
-├── eslint.config.mjs
-├── next-env.d.ts
-├── next.config.ts
-├── package.json
-├── package-lock.json
-├── playwright.config.ts
-├── postcss.config.mjs
-├── tsconfig.json
-├── vitest.config.ts
-└── src/
-    ├── app/
-    │   ├── globals.css
-    │   ├── icon.svg
-    │   ├── layout.tsx
-    │   ├── not-found.tsx
-    │   ├── page.tsx
-    │   ├── chat/page.tsx
-    │   ├── tickets/page.tsx
-    │   ├── knowledge/page.tsx
-    │   ├── status/page.tsx
-    │   └── settings/page.tsx
-    ├── components/
-    │   ├── agent-panel.tsx
-    │   ├── app-shell.tsx
-    │   ├── demo-provider.tsx
-    │   ├── demo-provider.test.tsx
-    │   ├── tickets.tsx
-    │   └── ui.tsx
-    ├── data/mock-data.ts
-    ├── lib/
-    │   ├── demo-api.ts
-    │   ├── demo-api.test.ts
-    │   └── types.ts
-    └── test/setup.ts
+src/app/api/resolve/[...path]/route.ts  # Small server-side allowlisted adapter
+src/lib/api/adapter.ts                 # Fixed upstream, timeouts, safe transport errors
+src/lib/api/client.ts                  # Same-origin request/error helpers
+src/lib/api/types.ts                   # Real backend DTOs, pages, ticket view mapping
+src/components/backend-provider.tsx   # Read lifecycle, invalidation, pagination/states
+src/components/live-ticket-detail.tsx # Read/update/event history
+src/components/system-logs.tsx        # Stored logs, separate from demo service health
+src/components/demo-provider.tsx      # Isolated chat/preferences simulation
+src/data/mock-data.ts                 # Demo-only guides, chat and illustrative widgets
+src/app/{tickets,knowledge,status,...} # Pages preserving the Resolve design
 ```
 
-`node_modules/`, `.next/`, screenshots, browser reports, and test results are generated
-and ignored. The lockfile supports reproducible installs. Empty `public/` is reserved
-for future static assets.
-
-## Checks
+## Verification
 
 ```sh
-npm run build
 npm run typecheck
 npm run lint
 npm run format:check
 npm test
-npx playwright install chromium
-npm run test:e2e
+npm run build
+npm start
 ```
 
-Vitest covers chat classification, references, unknown questions, ticket IDs,
-validation/routing, filters, persistence, invalid JSON recovery, and reset.
-Playwright starts a dev server when needed or reuses port 3000. It tests desktop
-and mobile interactions, runtime exceptions, screenshots, and overflow down to
-320px. Screenshots go to ignored `screenshots/`; failures go to `test-results/`.
-Run checks sequentially after the build generates route types.
+If your environment prevents Turbopack from opening its local compilation socket,
+use the supported `npm run build -- --webpack` fallback. This produces a normal
+production build, including the server Route Handler.
 
-The current Next.js lint preset has transitive plugins that require ESLint 9.
-That version emits an installation deprecation warning; ESLint 10 currently causes
-peer-dependency conflicts with those plugins. Upgrade the preset and plugins
-together when compatible releases are available. This does not affect app runtime.
+For full integration testing, install Chromium once (`npx playwright install chromium`),
+then run from the repository root after building:
 
-## Team integration
+```sh
+HF_HUB_OFFLINE=1 \
+TEST_DATABASE_URL=postgresql+psycopg://resolve@127.0.0.1:55433/resolve \
+RUN_FRONTEND_INTEGRATION=1 \
+.venv/bin/python -m pytest tests/integration/test_frontend_stack.py -v -s
+```
 
-Keep samples in `src/data/`, reusable UI in `src/components/`, and types and pure
-logic in `src/lib/`. `DemoProvider` owns local mutations and persistence. Components
-currently use local data and this provider; no environment switch enables live systems.
+The fixture migrates and ingests an isolated `resolve_test_*` PostgreSQL schema,
+starts real FastAPI and a production Next server on available loopback ports,
+runs desktop/mobile Playwright cases, verifies created/resolved tickets independently
+with SQL, stops its servers, and drops only its owned schema. It does not touch
+public seed records or other worktrees. Without the opt-in flag it explicitly skips.
+Screenshots are written to ignored `frontend/screenshots/`; failure traces are ignored.
 
-See [proposed API contracts](docs/api-contracts.md). Agree on them with the backend,
-agent, workflow/MCP, and testing owners before adding an HTTP adapter. Authentication,
-authorization, real agents, safe tool execution, measured performance, and broader
-accessibility/browser audits remain future work.
-
-Work belongs on `feature/frontend`; merging or publishing requires owner approval.
+`npm run test:e2e` alone starts Next on port 3110 against your configured backend.
+It writes review tickets to that backend, so prefer the isolated pytest wrapper.
+Do not target shared or production data. See [contracts](docs/api-contracts.md).

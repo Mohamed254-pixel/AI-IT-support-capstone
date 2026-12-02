@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useDemo } from "./demo-provider";
 import { Badge, Dialog, LogoMark } from "./ui";
+import { useBackend } from "./backend-provider";
 import { activity } from "@/data/mock-data";
 
 const links = [
@@ -35,7 +36,8 @@ const links = [
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { tickets, preferences } = useDemo();
+  const { preferences } = useDemo();
+  const { metrics } = useBackend();
   const [mobile, setMobile] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [read, setRead] = useState(false);
@@ -97,9 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>{title}</span>
             {href === "/chat" && <span className="nav-ai">AI</span>}
             {href === "/tickets" && (
-              <span className="nav-count">
-                {tickets.filter((ticket) => ticket.status === "Open").length}
-              </span>
+              <span className="nav-count">{metrics?.openTickets ?? "—"}</span>
             )}
           </Link>
         ))}
@@ -205,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {notifications && (
                 <div className="notifications">
                   <div className="notification-heading">
-                    <strong>Recent activity</strong>
+                    <strong>Sample activity · simulated</strong>
                     <button
                       className="icon-button"
                       aria-label="Close notifications"
@@ -280,15 +280,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/knowledge" onClick={() => setHelp(false)}>
             <BookOpen />
             Browse the knowledge base
-            <span>Six sample troubleshooting guides</span>
+            <span>Search PostgreSQL knowledge guides</span>
           </Link>
           <Link href="/tickets" onClick={() => setHelp(false)}>
             <Ticket />
-            Manage demo tickets<span>Create and track requests locally</span>
+            Manage support tickets
+            <span>Persisted through FastAPI and PostgreSQL</span>
           </Link>
         </div>
         <p className="muted text-sm">
-          Demo changes stay in this browser. Reset them in Settings.
+          Chat and preferences stay in this browser. Ticket changes persist in
+          PostgreSQL.
         </p>
       </Dialog>
     </div>
