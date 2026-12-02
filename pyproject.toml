@@ -15,10 +15,12 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "psycopg[binary]>=3.2,<4",
     "alembic>=1.14,<2",
+    "email-validator>=2.2,<3",
+    "pgvector>=0.4,<0.5",
 ]
 
 [project.optional-dependencies]
-rag = ["chromadb>=1.0,<2"]
+rag = ["sentence-transformers>=5.0,<6"]
 agents = ["langgraph>=1.0,<2"]
 dev = ["pytest>=8,<10", "httpx>=0.27,<1", "ruff>=0.9,<1"]
 
@@ -29,6 +31,10 @@ namespaces = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = [
+    "postgres: requires TEST_DATABASE_URL pointing at a disposable PostgreSQL database",
+    "rag: exercises PostgreSQL vector retrieval with real local sentence-transformers embeddings",
+]
 
 [tool.ruff]
 target-version = "py311"
