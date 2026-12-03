@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.api.agent_routes import router as agent_router
 from backend.api.routes import router
 from backend.core.config import get_settings
 
@@ -19,6 +20,7 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(router)
+app.include_router(agent_router)
 
 
 def error_response(status: int, code: str, message: str, fields=None):

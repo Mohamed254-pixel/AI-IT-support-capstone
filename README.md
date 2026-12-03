@@ -3,8 +3,9 @@
 Resolve is a six-person university project for reporting IT problems, finding
 company-documentation guidance, automating approved support tasks, and escalating
 to human IT staff. The frontend now connects to the **backend, data engineering, and
-retrieval foundation** through a server-side Next.js adapter. It does not implement the agents, MCP automation, real
-authentication, or language-model answer generation.
+retrieval foundation** through a server-side Next.js adapter. Task 1 now adds a four-node LangGraph support endpoint with retrieval-grounded
+guidance and optional language-model generation. MCP automation and real
+authentication remain future work; the frontend chat is not yet connected.
 
 ## Current architecture
 
@@ -158,5 +159,5 @@ are in [verification](docs/backend-verification.md).
 `backend/data_engineering/` owns generation/validation/loading; `backend/rag/` owns
 chunking, pinned local embeddings, retrieval, and evaluation. Teammates can import
 the retriever directly without adding an HTTP dependency. See the
-[implementation plan](docs/backend-implementation-plan.md). No agents or workflows
-are implemented by this branch, and no full multi-agent functionality is claimed.
+[implementation plan](docs/backend-implementation-plan.md). See [Task 1 agent setup and integration](agents/README.md). Actual MCP workflow
+execution and frontend chat integration are still pending.
