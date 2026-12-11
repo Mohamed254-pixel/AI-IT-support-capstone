@@ -63,15 +63,30 @@ labels; cosine distance is labeled and lower means closer. The pinned
 `sentence-transformers/all-MiniLM-L6-v2` model uses 384 dimensions. Its first download
 requires internet; cached inference requires no paid API. See the root README.
 
+## Connected support chat
+
+`/chat` now sends messages to Noel’s `POST /api/support` through the server adapter.
+Install the backend `agents` extra and run FastAPI with `RESOLVE_ENABLE_OPENAI=0`
+for local retrieval without paid APIs. Responses show actual returned node traces,
+source passages and distances, with separate labels for extracts, generated
+answers and generation fallback. Workflow/escalation outcomes remain pending;
+manual ticket creation is available and does not imply a notification.
+
+The endpoint is stateless. Each message sends only its own text (3–1000 characters).
+History/feedback stay on the current page and clear on reload/navigation. A backend
+failure retains input for explicit retry without substituting a sample reply.
+See [complete chat integration guide](../docs/chat-agent-integration.md).
+
 ## Explicitly simulated/local features
 
-Chat replies, four-agent animation, troubleshooting previews, and chat escalation
-remain deterministic browser-only demos. Chat source buttons open illustrative
+The explicitly selected `/chat?mode=demo` retains browser-only replies, four-agent
+animation, troubleshooting previews, and demo escalation. These are not used by
+default connected chat. Chat source buttons open illustrative
 local guides; demo ticket buttons open local details. They do not enter the real
 ticket list. Chat's separate “Prefer a ticket?” form explicitly saves to PostgreSQL.
 Weekly charts, AI performance, activity notifications, and service-health cards
 remain labeled illustrative. They are not database-derived measurements or live
-monitoring. Settings and chat feedback use localStorage; article helpful feedback
+monitoring. Settings and simulator chat feedback use localStorage; connected chat feedback is page-local; article helpful feedback
 lasts for the current page session. Settings reset affects only local demo state.
 
 ## Structure

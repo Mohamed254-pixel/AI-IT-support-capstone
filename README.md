@@ -5,7 +5,7 @@ company-documentation guidance, automating approved support tasks, and escalatin
 to human IT staff. The frontend now connects to the **backend, data engineering, and
 retrieval foundation** through a server-side Next.js adapter. Task 1 now adds a four-node LangGraph support endpoint with retrieval-grounded
 guidance and optional language-model generation. MCP automation and real
-authentication remain future work; the frontend chat is not yet connected.
+authentication remain future work; the frontend chat now calls that endpoint and displays its returned trace and evidence.
 
 ## Current architecture
 
@@ -95,12 +95,13 @@ localStorage migration or mock fallback occurs. See [frontend setup and tests](f
 | GET | `/api/dashboard/metrics` | Actual counts from the local database |
 | GET | `/api/logs` | Paginated synthetic logs with service/severity filters |
 | POST | `/api/feedback` | Validated rating/outcome linked to a ticket or interaction |
+| POST | `/api/support` | LangGraph classification, retrieval guidance and pending handoffs |
 
 JSON uses camelCase. Lists return `{items,total,limit,offset}` with a maximum page
 size of 100. Error envelopes omit raw submitted values and database details. The frontend uses these routes for tickets, metrics, knowledge retrieval and logs.
 See [frontend local startup](frontend/README.md), [implemented contracts](frontend/docs/api-contracts.md),
-and [integration guide](docs/frontend-backend-integration.md). Chat/agents and service-health
-indicators remain explicitly simulated.
+and [integration guide](docs/frontend-backend-integration.md). Default chat now uses the LangGraph endpoint; service-health indicators and
+the explicitly selected chat simulator remain simulated.
 
 ## Synthetic data and ingestion
 
@@ -160,4 +161,6 @@ are in [verification](docs/backend-verification.md).
 chunking, pinned local embeddings, retrieval, and evaluation. Teammates can import
 the retriever directly without adding an HTTP dependency. See the
 [implementation plan](docs/backend-implementation-plan.md). See [Task 1 agent setup and integration](agents/README.md). Actual MCP workflow
-execution and frontend chat integration are still pending.
+execution remains pending. See [connected chat setup](docs/chat-agent-integration.md).
+
+Connected chat: [setup, contracts, simulation boundaries and tests](docs/chat-agent-integration.md).

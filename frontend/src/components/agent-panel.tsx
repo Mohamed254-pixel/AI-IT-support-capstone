@@ -107,3 +107,79 @@ export function AgentPanel({
     </aside>
   );
 }
+
+/** Only mark nodes returned by the backend trace; this endpoint does not stream progress. */
+export function SupportAgentPanel({
+  trace,
+  busy,
+  failed,
+}: {
+  trace: string[];
+  busy: boolean;
+  failed: boolean;
+}) {
+  const details = [
+    "Classifies category and priority using rules.",
+    "Searches the PostgreSQL knowledge index.",
+    "Prepares a handoff; no tools are executed.",
+    "Recommends human review; no notification is sent.",
+  ];
+  return (
+    <aside className="agent-panel">
+      <div className="agent-heading">
+        <span className="eyebrow">BACKEND REQUEST TRACE</span>
+        <h2>Your support team</h2>
+        <p>Completed nodes reported by LangGraph.</p>
+        <Badge tone="blue">Connected endpoint</Badge>
+      </div>
+      <div className="agent-timeline">
+        {agents.map(({ name, role, icon: Icon }, index) => {
+          const done = trace.includes(name.replace(" Agent", ""));
+          return (
+            <div
+              key={name}
+              className={`agent-row ${done ? "agent-done" : ""}`}
+              data-executed={done}
+            >
+              <span className="agent-symbol">
+                <Icon size={18} />
+              </span>
+              <div>
+                <div className="agent-name">
+                  <strong>{name}</strong>
+                  {done && <Check size={14} />}
+                </div>
+                <span className="agent-role">{role}</span>
+                <p>
+                  {done ? "Node completed · " : ""}
+                  {details[index]}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="agent-trust">
+        <ShieldCheck size={18} />
+        <div>
+          <strong>
+            {busy
+              ? "Waiting for backend response"
+              : failed
+                ? "Request failed · trace unavailable"
+                : trace.length
+                  ? `Executed: ${trace.join(" → ")}`
+                  : "No request completed yet"}
+          </strong>
+          <p>
+            No streaming progress is available. Workflow and escalation handoffs
+            remain pending.
+          </p>
+        </div>
+      </div>
+      <div className="agent-panel-footer">
+        Local capstone · no authentication
+      </div>
+    </aside>
+  );
+}

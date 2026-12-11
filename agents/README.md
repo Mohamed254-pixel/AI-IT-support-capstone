@@ -58,7 +58,7 @@ was required for the unit tests. Generated content needs independent validation.
 
 Task 2 should replace handoff plans with a separately authorized executor and
 return actual tool outcomes, identifiers and audit evidence. Do not execute
-account resets without verified identity. Task 3 should connect the frontend to
-POST /api/support and display actual trace and source evidence. All requests are
+account resets without verified identity. The default frontend chat now connects to POST /api/support and displays actual
+trace and source evidence. See docs/chat-agent-integration.md for setup. All requests are
 stateless; there is no cross-user memory or authenticated session. This remains
 a local synthetic-data prototype, not a production service.

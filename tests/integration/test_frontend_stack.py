@@ -57,6 +57,7 @@ def test_browser_fastapi_postgres_persistence(seeded_engine, tmp_path):
         "RESOLVE_E2E_BASE_URL": f"http://127.0.0.1:{web_port}",
         "RESOLVE_E2E_TAG": tag,
         "DEMO_MODE": "true",
+        "RESOLVE_ENABLE_OPENAI": "0",
     }
     processes = []
     with (tmp_path / "api.log").open("w") as api_log, (tmp_path / "next.log").open("w") as web_log:

@@ -151,7 +151,7 @@ export default function Overview() {
           </Link>
           <span className="welcome-footnote">
             Four specialized agents. One simple conversation.{" "}
-            <span>Simulated demo</span>
+            <span>Connected LangGraph · actions pending</span>
           </span>
         </div>
         <div className="banner-visual" aria-hidden="true">

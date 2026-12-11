@@ -50,8 +50,14 @@ semantic retrieval), rejects cross-origin writes, and forwards no cookies or
 Authorization header. It is **not authentication**. There is no mock fallback.
 No automatic retry of writes occurs because a timeout may follow a committed write.
 
+Chat now uses `POST /api/resolve/support` → FastAPI `POST /api/support` with
+`{message}`; the completed response includes category, priority, intent, trace,
+sources, answer, outcome, reason, handoff and mode. See
+[chat contract](../../docs/chat-agent-integration.md). The graph provides a final
+trace, not streamed progress, and has no conversation memory.
+
 Missing contracts, owned by future integration work: authenticated user identity,
-chat orchestration, agent events/streaming, approved workflow actions, live service
+persistent conversations, agent events/streaming, approved workflow actions, live service
 monitoring, notifications, dashboard time series, and measured AI performance.
 Legacy `SupportApi` in `lib/types.ts` remains a demo-era proposal, not the real
 transport interface. It is not used to fetch persisted records.
