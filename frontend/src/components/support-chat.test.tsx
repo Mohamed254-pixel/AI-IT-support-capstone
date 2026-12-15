@@ -44,11 +44,25 @@ it("waits for the backend before marking nodes, prevents duplicate sends and dis
   ).toHaveLength(0);
   expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
   await act(async () => {
-    resolve(Response.json(guidance));
+    resolve(
+      Response.json({
+        ...guidance,
+        sources: [
+          ...guidance.sources,
+          { ...guidance.sources[0], chunkId: "second" },
+        ],
+        answer:
+          "1. Check your connection.\n2. Restart the VPN.\n3. Contact IT.",
+      }),
+    );
   });
-  expect(
-    await screen.findByRole("region", { name: "Retrieved sources" }),
-  ).toHaveTextContent("cosine distance 0.2000");
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(screen.getByText("Did this fix your issue?")).toBeVisible();
+  expect(view.container).not.toHaveTextContent("cosine distance");
+  expect(view.container).not.toHaveTextContent(guidance.sources[0].text);
+  const summary = screen.getByText("Retrieved sources (1)");
+  expect(summary.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(summary);
   expect(screen.getByRole("link", { name: "VPN guidance" })).toHaveAttribute(
     "href",
     "/knowledge?article=kb-vpn-disconnect",

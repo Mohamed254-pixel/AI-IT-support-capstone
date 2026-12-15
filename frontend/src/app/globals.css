@@ -4014,11 +4014,26 @@ svg {
   min-width: 0;
   margin-top: 16px;
 }
-.support-sources h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.support-steps {
+  list-style: decimal outside;
+  font-size: 15px;
+  padding-left: 1.5rem;
+  margin: 10px 0;
+  line-height: 1.55;
+}
+.support-steps li + li {
+  margin-top: 5px;
+}
+.support-sources summary {
+  cursor: pointer;
   font-size: 13px;
+}
+.support-sources summary svg {
+  display: inline;
+  vertical-align: text-bottom;
+}
+.support-sources small {
+  display: block;
 }
 .support-sources small,
 .support-handoff p {

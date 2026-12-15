@@ -131,8 +131,8 @@ for hit in hits:
 Install `.[rag]`, migrate and ingest first. The retriever manages a read session;
 it does not hold a global writable session. `KnowledgeRetriever(engine)` accepts
 an explicitly configured PostgreSQL engine for isolated tests or team integration.
-Noel’s Knowledge node already consumes these hits and returns extracts by default; it must not
-rename retrieval output as an AI answer or invent source citations.
+The Knowledge node builds the default checklist from the best approved article’s
+steps. The API still returns the retrieved chunks for source inspection.
 
 The implemented frontend adapter changes the prefix, unwraps paginated `items`,
 handles UUID-style IDs and real events, and displays loading/error states.
@@ -168,7 +168,7 @@ contract (`requires_authorization`, `result.ticket_id`).
 | Outcome | Returned evidence/action | Ticket field |
 | --- | --- | --- |
 | `guidance` | Source passages and `extractive`, `generated`, or `extractive_fallback` mode | null |
-| `workflow_executed` | `Intake → Workflow → MCP`; typed receipt with `executed:true` | Database-verified `TicketDetail` |
+| `workflow_executed` | `Workflow → MCP`, optionally following Escalation, with a typed receipt | Database-verified `TicketDetail` |
 | `workflow_blocked` | Unexecuted handoff with action and reason | null |
 | `workflow_pending` | Executor unavailable; unexecuted authorization-required handoff | null |
 | `escalation_pending` | Human review recommended; no notification or persistence confirmed | null |
@@ -291,10 +291,9 @@ missing final newline is normalized to satisfy the repository formatter.
 - The chat card reads the database-confirmed `ticket` after matching its ID to
   `handoff.result.ticket_id`. View ticket opens the persisted record and history.
 - Preserve HTTP error codes/envelopes and avoid automatic retries after unknown writes.
-- Noel owns recognition of “Create a support ticket for my VPN” and “My VPN still
-  isn’t working. I need IT support.” Both currently take the knowledge path.
-- Noel also owns persistent escalation. Recognized “VPN still not working” returns
-  `escalation_pending`, no ticket and no notification.
+- “Create a support ticket for my VPN.” creates an Open ticket. “My VPN still
+  isn't working. I need IT support.” creates an Escalated ticket with a creation
+  event. Neither sends a notification. Unclassified requests can remain pending.
 - Santos’s PR #6 fixes database forwarding. He owns execution deadlines, retry
   policy and further MCP changes. The backend translates his reported tool outage
   into 503 with unknown-write guidance instead of asserting that no ticket exists.

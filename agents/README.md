@@ -29,7 +29,9 @@ The API returns category, priority, intent, trace, sources, answer, outcome,
 reason, handoff and mode (camelCase). A trace reflects executed graph nodes,
 not an animation. Sources preserve text, IDs and cosine distances. The initial
 distance cutoff of 0.55 is a heuristic to be calibrated by Task 4; it is not
-a model confidence score. No source or retrieval failure leads to escalation.
+a model confidence score. A genuine evidence miss can route a recognized issue
+to escalation. A retrieval outage returns an error without creating a ticket.
+Local answers use the top approved article’s troubleshooting steps.
 
 ## Optional generated answers
 
@@ -45,8 +47,9 @@ Set environment variables in your shell (not in tracked files). On PowerShell:
     $env:OPENAI_API_KEY="<your own API key>"
 
 On macOS/Linux use export NAME=value instead. Restart the API. The generator
-uses the OpenAI Responses API with retrieved context, no tools, a bounded
-output and store=False. Only use fictional demo data; enabling generation sends
+uses the OpenAI Responses API to select steps from the approved checklist.
+New, duplicate or reordered instructions trigger local fallback. The request
+uses no tools, bounded output and store=False. Only use fictional demo data; enabling generation sends
 the query and evidence to an external provider and may incur charges. If the
 provider fails, the response is labeled extractive_fallback. No provider call
 was required for the unit tests. Generated content needs independent validation.

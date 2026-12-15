@@ -6,6 +6,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from agents.guidance import checklist
 from agents.routing import ESCALATE, TICKET, may_write, normalize
 from backend.domain import Category, Priority, assigned_team
 from backend.schemas import SearchHit
@@ -85,7 +86,7 @@ def build_graph(
             return {"trace": trace, "reason": "Knowledge retrieval unavailable", "sources": []}
         if not hits:
             return {"trace": trace, "reason": "No sufficiently relevant evidence", "sources": []}
-        answer = "\n\n".join(f"{hit.title}:\n{hit.text}" for hit in hits)
+        answer = checklist(hits[0])
         mode = "extractive"
         if generate:
             try:

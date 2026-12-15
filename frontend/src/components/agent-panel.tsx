@@ -124,7 +124,9 @@ export function SupportAgentPanel({
     trace.includes("MCP")
       ? "Created a ticket through the MCP tool."
       : "Runs approved actions; only ticket creation is automated.",
-    "Recommends human review; no notification is sent.",
+    trace.includes("Escalation") && trace.includes("MCP")
+      ? "Saved an escalated ticket for human review."
+      : "Flags issues for human review.",
   ];
   return (
     <aside className="agent-panel">
@@ -173,10 +175,7 @@ export function SupportAgentPanel({
                   ? `Executed: ${trace.join(" → ")}`
                   : "No request completed yet"}
           </strong>
-          <p>
-            No streaming progress is available. Escalations remain pending human
-            review.
-          </p>
+          <p>Escalated tickets await human review. No notification is sent.</p>
         </div>
       </div>
       <div className="agent-panel-footer">
