@@ -62,7 +62,7 @@ function Handoff({
   onManualTicket: () => void;
 }) {
   if (reply.outcome === "guidance") return null;
-  const ticket = reply.handoff?.result;
+  const ticket = reply.ticket;
   if (reply.outcome === "workflow_executed" && ticket)
     return (
       <section
@@ -75,11 +75,11 @@ function Handoff({
           <Badge tone="blue">{ticket.status}</Badge>
           <Badge>{ticket.priority} priority</Badge>
           <Badge>{ticket.team}</Badge>
-          <span>{ticket.ticket_id}</span>
+          <span>{ticket.id}</span>
         </div>
         <Link
           className="button secondary"
-          href={`/tickets?ticket=${encodeURIComponent(ticket.ticket_id)}`}
+          href={`/tickets?ticket=${encodeURIComponent(ticket.id)}`}
         >
           View ticket
         </Link>

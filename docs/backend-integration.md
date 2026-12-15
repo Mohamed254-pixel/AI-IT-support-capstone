@@ -137,7 +137,7 @@ rename retrieval output as an AI answer or invent source citations.
 The implemented frontend adapter changes the prefix, unwraps paginated `items`,
 handles UUID-style IDs and real events, and displays loading/error states.
 The browser accesses same-origin `/api/resolve/*`; Next uses server-only
-`FASTAPI_BASE_URL` to reach this API. The shared frontend’s agent chat connection, live service monitoring, server-side
+`FASTAPI_BASE_URL` to reach this API. Live service monitoring, server-side
 preferences, authentication, and agent SSE remain unfinished. Backend support
 orchestration is implemented as described below.
 
@@ -286,13 +286,10 @@ missing final newline is normalized to satisfy the repository formatter.
 
 ### Frontend handoff and ownership
 
-- Shared `main` still does not allow `/api/resolve/support`; the frontend owner
-  needs to add POST forwarding to FastAPI `/api/support`.
-- `feature/chat-agent-integration` forwards the endpoint, but its parser predates
-  PR #5 and rejects `workflow_executed`, `workflow_blocked`, `MCP`, and executed
-  handoffs. It must consume this contract before integration is claimed complete.
-- Render the verified ticket ID/link/status/history only on confirmed success.
-  Display blocked/pending reasons, retrieval mode and actual completed trace.
+- Default `/chat` sends POST requests through `/api/resolve/support` to FastAPI
+  `/api/support`. Only `/chat?mode=demo` runs the browser simulator.
+- The chat card reads the database-confirmed `ticket` after matching its ID to
+  `handoff.result.ticket_id`. View ticket opens the persisted record and history.
 - Preserve HTTP error codes/envelopes and avoid automatic retries after unknown writes.
 - Noel owns recognition of “Create a support ticket for my VPN” and “My VPN still
   isn’t working. I need IT support.” Both currently take the knowledge path.
@@ -327,7 +324,6 @@ npm run dev
 `FASTAPI_BASE_URL` is server-only and defaults to `http://127.0.0.1:8000`. Same-origin
 Next forwarding avoids browser CORS changes; direct API clients use `CORS_ORIGINS`.
 `/health` is only liveness: verify real knowledge search and database reads as well.
-Default shared-main chat is still simulated until the frontend-owned connection
-is completed; use API `/docs` to exercise real support in the meantime. The separate
-chat worktree’s uncommitted startup helpers are preserved, not copied into this branch.
+To verify connected chat, open `/chat`, send “Create a ticket for my VPN.”,
+select **View ticket**, and refresh. The same ticket ID should remain visible.
 No public deployment or real authentication is included.

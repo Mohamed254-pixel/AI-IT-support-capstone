@@ -78,16 +78,30 @@ test("chat creates MCP tickets and leaves escalations pending", async ({
       ticketWrites.push(request.url());
   });
   const input = page.getByLabel("Describe your IT issue");
+  const response = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/resolve/support") &&
+      r.request().method() === "POST",
+  );
   await input.fill("Create a ticket for VPN");
   await page.getByRole("button", { name: "Send message" }).click();
   const card = page.getByRole("region", { name: "Ticket created through MCP" });
-  await expect(card).toContainText("Network");
+  const { ticket, handoff } = await (await response).json();
+  expect(ticket.id).toBe(handoff.result.ticket_id);
+  for (const field of [
+    ticket.id,
+    ticket.title,
+    ticket.team,
+    ticket.priority,
+    ticket.status,
+  ])
+    await expect(card).toContainText(field);
   await expect(page.locator(".support-metadata").first()).toContainText(
     "Intake → Workflow → MCP",
   );
   await expect(card.getByRole("link", { name: "View ticket" })).toHaveAttribute(
     "href",
-    /\/tickets\?ticket=IT-/,
+    `/tickets?ticket=${encodeURIComponent(ticket.id)}`,
   );
   // Other projects share this database, so only require growth.
   expect(await count()).toBeGreaterThan(start);
@@ -126,6 +140,14 @@ test("chat creates MCP tickets and leaves escalations pending", async ({
     "This saves a ticket in PostgreSQL",
   );
   expect(ticketWrites).toHaveLength(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await card.getByRole("link", { name: "View ticket" }).click();
+  const detail = page.getByRole("dialog");
+  await expect(detail).toContainText(ticket.id);
+  await page.reload();
+  await expect(detail).toContainText(ticket.id);
+  await expect(detail).toContainText(ticket.title);
 });
 
 test("waiting, unavailable agents and retry never fabricate replies or progress", async ({
