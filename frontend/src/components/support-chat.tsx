@@ -54,6 +54,58 @@ const headings = {
   workflow_blocked: "Action not performed",
   escalation_pending: "Human review pending",
 };
+function Answer({ reply }: { reply: SupportReply }) {
+  const lines = reply.answer.split("\n");
+  if (
+    reply.outcome !== "guidance" ||
+    lines.length < 3 ||
+    !lines.every((line, i) => line.startsWith(`${i + 1}. `))
+  )
+    return <p className="support-answer">{reply.answer}</p>;
+  return (
+    <>
+      <strong>
+        {reply.category === "VPN"
+          ? "Here’s how to troubleshoot your VPN:"
+          : "Try these steps:"}
+      </strong>
+      <ol className="support-steps">
+        {lines.map((line) => (
+          <li key={line}>{line.slice(3)}</li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Sources({ sources }: { sources: SupportReply["sources"] }) {
+  if (!sources.length) return null;
+  const articles = sources.filter(
+    (hit, index) =>
+      sources.findIndex((item) => item.documentId === hit.documentId) === index,
+  );
+  return (
+    <details className="support-sources">
+      <summary>
+        <BookOpen size={15} /> Retrieved sources ({articles.length})
+      </summary>
+      <section aria-label="Retrieved sources">
+        {articles.map((hit) => (
+          <div className="callout" key={hit.documentId}>
+            <Link
+              className="text-button"
+              href={`/knowledge?article=${encodeURIComponent(hit.documentId)}`}
+            >
+              {hit.title}
+            </Link>
+            <small>{hit.sourceReference}</small>
+          </div>
+        ))}
+      </section>
+    </details>
+  );
+}
+
 function Handoff({
   reply,
   onManualTicket,
@@ -114,6 +166,7 @@ export function SupportChat() {
   const [agentDrawer, setAgentDrawer] = useState(false);
   const [resetDialog, setResetDialog] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const lastReply = useRef<HTMLElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   useEffect(
@@ -125,7 +178,11 @@ export function SupportChat() {
     [],
   );
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (!busy && messages.at(-1)?.role === "assistant") {
+      lastReply.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
   }, [messages, busy, error]);
   async function send(text = input, retry = false) {
     const message = text.trim();
@@ -298,14 +355,18 @@ export function SupportChat() {
                 aria-label="Support conversation"
                 aria-live="polite"
               >
-                {messages.map((message) =>
+                {messages.map((message, index) =>
                   message.role === "user" ? (
                     <div key={message.id} className="user-message">
                       <span className="message-label">You</span>
                       <div>{message.content}</div>
                     </div>
                   ) : (
-                    <article className="assistant-message" key={message.id}>
+                    <article
+                      className="assistant-message"
+                      key={message.id}
+                      ref={index === messages.length - 1 ? lastReply : null}
+                    >
                       <div className="assistant-avatar">
                         <LogoMark small />
                       </div>
@@ -314,7 +375,7 @@ export function SupportChat() {
                           Resolve assistant{" "}
                           <Badge>{modeLabel(message.reply!.mode)}</Badge>
                         </div>
-                        <p className="support-answer">{message.content}</p>
+                        <Answer reply={message.reply!} />
                         <div className="support-metadata">
                           <Badge>
                             {message.reply!.category ?? "Unclassified"}
@@ -328,31 +389,10 @@ export function SupportChat() {
                           reply={message.reply!}
                           onManualTicket={() => setNewTicket(true)}
                         />
-                        {!!message.reply!.sources.length && (
-                          <section
-                            className="support-sources"
-                            aria-label="Retrieved sources"
-                          >
-                            <h3>
-                              <BookOpen size={15} /> Retrieved sources
-                            </h3>
-                            {message.reply!.sources.map((hit) => (
-                              <div className="callout" key={hit.chunkId}>
-                                <Link
-                                  className="text-button"
-                                  href={`/knowledge?article=${encodeURIComponent(hit.documentId)}`}
-                                >
-                                  {hit.title}
-                                </Link>
-                                <p className="support-answer">{hit.text}</p>
-                                <small>
-                                  {hit.sourceReference} · cosine distance{" "}
-                                  {hit.distance.toFixed(4)} (lower is closer)
-                                </small>
-                              </div>
-                            ))}
-                          </section>
-                        )}
+                        {message.reply!.outcome === "guidance" &&
+                          !message.feedback && (
+                            <strong>Did this fix your issue?</strong>
+                          )}
                         {!message.feedback ? (
                           <div className="feedback-actions">
                             <button
@@ -378,6 +418,7 @@ export function SupportChat() {
                               : "Manual ticket creation offered. No automatic handoff occurred."}
                           </div>
                         )}
+                        <Sources sources={message.reply!.sources} />
                       </div>
                     </article>
                   ),

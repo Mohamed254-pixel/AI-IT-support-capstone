@@ -157,24 +157,20 @@ The first isolated Alembic check reflected a qualified version table as an
 unqualified duplicate. The test setup was corrected to check the current schema's
 version table before read-only autogeneration; production migrations were unchanged.
 
-### Required scenarios and owner-specific failures
+### Required scenarios after PR #11
 
-| Scenario | Observed result | Status/owner |
+| Scenario | Expected result | Verification |
 | --- | --- | --- |
-| A: `My VPN keeps disconnecting.` | HTTP 200, Intake → Knowledge, actual pgvector passages and source references, extractive mode | Verified |
-| B: `Create a support ticket for my VPN.` | HTTP 200 **guidance**, not a ticket workflow | Strict expected failure; Noel |
-| Supplemental: `Create a ticket for my VPN.` | Actual Workflow → MCP; persistent Open ticket assigned to Network Operations; GET/list reads match receipt and creation event | Verified with matching database configuration |
-| C: `My VPN still isn't working. I need IT support.` | HTTP 200 **guidance**, not escalation | Strict expected failure; Noel |
-| Recognized: `VPN still not working` | `escalation_pending`, no ticket/notification | Actual behavior verified; persistent escalation remains Noel's unfinished work |
+| A. `My VPN keeps disconnecting.` | Intake → Knowledge, pgvector sources and concise steps | Real retrieval |
+| B. `Create a support ticket for my VPN.` | Intake → Workflow → MCP | Open ticket |
+| C. `My VPN still isn't working. I need IT support.` | Intake → Escalation → Workflow → MCP | Escalated ticket and creation event |
 | Exported API database differs from child dotenv | PR #6 forwards the canonical API URL; ticket is verified/read in the API schema; conflicting dotenv schema has zero tickets | Regression verified after Santos’s fix |
 | Invalid receipt names a ticket absent from API database | Injected receipt tested against real PostgreSQL returns 502 rather than success | Backend safeguard verified |
 | API/MCP database has no tables | PR #6 reports a tool outage; backend returns safe 503 rather than a successful policy block or a false no-write claim | Verified |
 | Retrieval database unavailable | Safe `503 KNOWLEDGE_UNAVAILABLE` | Verified |
 
-`tests/integration/test_support_system.py` contains the real scenarios and two
-`xfail(strict=True)` markers. When an owner resolves an upstream issue, a strict
-unexpected pass deliberately signals that the marker needs removal after review.
-Tests do not rewrite Noel's issue text or patch Santos's executor into a mock success.
+The two earlier expected failures are now regular regression tests in
+`tests/integration/test_support_system.py`.
 
 ### Reproduce
 
@@ -209,6 +205,7 @@ closed corpus, not independent generated-answer accuracy.
 After PR #8, default `/chat` uses the support API for retrieval and MCP ticket
 creation. Only `/chat?mode=demo` uses the simulator. Use “Create a ticket for my
 VPN.” for the live demo and open **View ticket** to inspect the saved record.
-The exact scenario B/C wording and persistent escalation remain open with Noel.
+Test escalation with “My VPN still isn't working. I need IT support.”
+The ticket is saved for review. No human notification is sent.
 Santos owns MCP execution deadlines. See the
 [integration contract and startup guide](backend-integration.md#support-orchestration-api).

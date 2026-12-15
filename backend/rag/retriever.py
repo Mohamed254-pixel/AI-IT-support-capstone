@@ -128,6 +128,7 @@ class KnowledgeRetriever:
                     chunk_id=chunk.id,
                     document_id=article.id,
                     title=article.title,
+                    article_steps=article.steps,
                     text=chunk.text,
                     source_reference=article.source_reference,
                     category=article.category,

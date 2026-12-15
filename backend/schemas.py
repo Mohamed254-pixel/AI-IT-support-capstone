@@ -136,6 +136,7 @@ class SearchRequest(Schema):
 
 
 class SearchHit(Schema):
+    article_steps: list[str] = Field(default_factory=list, exclude=True)
     chunk_id: str
     document_id: str
     title: str

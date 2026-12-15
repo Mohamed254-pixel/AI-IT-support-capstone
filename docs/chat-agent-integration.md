@@ -52,12 +52,12 @@ Response fields:
   handoff has `executed:true` and a `result` holding the ticket ID, title,
   category, priority, status and team returned by the MCP tool.
 
-The client checks this contract before displaying a response. Guidance modes
-are labeled separately: `extractive` is retrieved excerpts without LLM generation;
-`generated` is generated from retrieved evidence; `extractive_fallback` means
-retrieval excerpts were used after generation failed. Handoffs have no generation
-mode. Distances are not confidence percentages. Original guide provenance stays
-visible and is never treated as an arbitrary external link.
+The default `extractive` response uses the top approved article’s structured
+instructions. Known long steps have concise wording. If fewer than three usable
+steps exist, Resolve points to the guide instead of inventing instructions.
+`generated` requires explicit opt-in. `extractive_fallback` uses the local path
+if generation fails. Expand **Retrieved sources** for one link per article.
+Raw passages and distances stay in the API response.
 
 ## Honest activity and pending actions
 
@@ -71,8 +71,8 @@ A ticket is shown as created only when the reply has the `MCP` trace step,
 `executed:true` and a database-confirmed `ticket` whose `id` matches
 `handoff.result.ticket_id`. The card uses the confirmed title, team, priority
 and status. The chat links it to `/tickets?ticket=<id>` and
-refreshes ticket counts. Blocked actions and human reviews state that nothing was
-executed, and offer the manual ticket form. Feedback is local and does not change
+refreshes ticket counts. An Escalated ticket records a request for review without sending
+a notification. Pending and blocked responses offer the manual ticket form. Feedback is local and does not change
 ticket status.
 
 Requests use the fixed server-side adapter, same-origin write checks, no-store

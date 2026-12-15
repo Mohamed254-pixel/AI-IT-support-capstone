@@ -197,3 +197,66 @@ def test_escalation_failure_is_not_success():
     )
     assert result["outcome"] == "workflow_blocked"
     assert "MCP" not in result["trace"]
+
+
+def test_every_approved_guide_yields_one_concise_checklist():
+    from backend.data_engineering.knowledge import GUIDES
+
+    for slug, category, _, _, steps in GUIDES:
+        hit = evidence("", 1, Category(category))[0]
+        hit.article_steps = steps
+        query = {"Wi-Fi": "Wi-Fi", "Hardware": "laptop"}.get(category, category)
+        result = run(query, retrieval=lambda *_: [hit, hit])
+        lines = result["answer"].splitlines()
+        assert 3 <= len(lines) <= 5, slug
+        assert len({line[3:] for line in lines}) == len(lines)
+        for i, line in enumerate(lines, 1):
+            assert line.startswith(f"{i}. ") and len(line) <= 103, slug
+        assert "articleSteps" not in hit.model_dump(by_alias=True)
+
+
+def test_checklist_uses_only_the_top_approved_guide_and_falls_back_locally():
+    other = evidence("", 1, Category.VPN)[0]
+    first = other.model_copy(
+        update={
+            "article_steps": [
+                "Check the cable.",
+                "Try another cable.",
+                "Check the cable.",
+                "Report the error.",
+            ]
+        }
+    )
+    other.article_steps = ["Unrelated advice."]
+    result = run("VPN issue", retrieval=lambda *_: [first, other], generate=lambda *_: "")
+    assert result["mode"] == "extractive_fallback"
+    assert result["answer"] == "1. Check the cable.\n2. Try another cable.\n3. Report the error."
+
+
+def test_sparse_evidence_does_not_invent_steps():
+    result = run("VPN issue")
+    assert "linked guide" in result["answer"]
+    assert "VPN server" not in result["answer"]
+
+
+@pytest.mark.parametrize("last", ["4. Report the error.", "4. Invented advice.", "2. Try again."])
+def test_optional_generation_selects_only_approved_steps(monkeypatch, last):
+    import sys
+    from types import SimpleNamespace
+
+    from agents.service import generate_openai
+
+    hit = evidence("", 1, Category.VPN)[0]
+    hit.article_steps = ["Check the cable.", "Try again.", "Record the time.", "Report the error."]
+    output = SimpleNamespace(output_text=f"1. Check the cable.\n2. Try again.\n{last}")
+    client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kw: output))
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=lambda **kw: client))
+    monkeypatch.setenv("RESOLVE_OPENAI_MODEL", "test")
+    result = run("VPN issue", retrieval=lambda *_: [hit], generate=generate_openai)
+    if last == "4. Report the error.":
+        assert result["mode"] == "generated"
+        assert result["answer"].endswith("3. Report the error.")
+    else:
+        assert result["mode"] == "extractive_fallback"
+        assert len(result["answer"].splitlines()) == 4
+        assert "Invented" not in result["answer"]

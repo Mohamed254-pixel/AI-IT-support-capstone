@@ -164,7 +164,7 @@ export const modeLabel = (mode: SupportReply["mode"]) =>
   mode === "generated"
     ? "Generated from retrieved evidence"
     : mode === "extractive_fallback"
-      ? "Retrieved excerpts · generation unavailable"
+      ? "Guide steps · generation unavailable"
       : mode === "extractive"
-        ? "Retrieved excerpts · no LLM generation"
+        ? "Guide steps · no LLM generation"
         : "Agent response";
