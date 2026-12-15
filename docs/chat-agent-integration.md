@@ -68,7 +68,9 @@ owns the panel, and failures clear its trace. Per-message traces stay with their
 corresponding answers.
 
 A ticket is shown as created only when the reply has the `MCP` trace step,
-`executed:true` and a ticket ID. The chat links it to `/tickets?ticket=<id>` and
+`executed:true` and a database-confirmed `ticket` whose `id` matches
+`handoff.result.ticket_id`. The card uses the confirmed title, team, priority
+and status. The chat links it to `/tickets?ticket=<id>` and
 refreshes ticket counts. Blocked actions and human reviews state that nothing was
 executed, and offer the manual ticket form. Feedback is local and does not change
 ticket status.

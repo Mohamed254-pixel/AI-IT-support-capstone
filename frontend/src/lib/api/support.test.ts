@@ -48,7 +48,9 @@ describe("MCP workflow replies", () => {
     status: "Open",
     team: "Network Operations",
   };
+  const confirmed = { ...ticket, id: ticket.ticket_id, team: "Database team" };
   const executed = {
+    ticket: confirmed,
     ...guidance,
     sources: [],
     mode: null,
@@ -62,19 +64,22 @@ describe("MCP workflow replies", () => {
     },
   };
   it("accepts a confirmed ticket", () =>
-    expect(parseSupportReply(executed).handoff?.result?.ticket_id).toBe(
-      "IT-1",
-    ));
+    expect(parseSupportReply(executed).ticket?.team).toBe("Database team"));
   it("accepts a blocked action", () =>
     expect(
       parseSupportReply({
         ...executed,
         trace: ["Intake", "Workflow"],
+        ticket: null,
         outcome: "workflow_blocked",
         handoff: { action: "check_logs", executed: false, reason: "No" },
       }).outcome,
     ).toBe("workflow_blocked"));
   it.each([
+    { ticket: null },
+    { ticket: undefined },
+    { ticket: { ...confirmed, id: "IT-2" } },
+    { ticket: { ...confirmed, team: "" } },
     { trace: ["Intake", "Workflow"] },
     { handoff: { ...executed.handoff, executed: false } },
     { handoff: { ...executed.handoff, result: undefined } },

@@ -5,7 +5,7 @@ import {
   type Priority,
 } from "@/lib/types";
 import { ApiError, request } from "./client";
-import type { SearchResult } from "./types";
+import type { SearchResult, TicketDetailRecord } from "./types";
 /** Ticket fields returned by the MCP create_ticket tool. */
 export interface CreatedTicket {
   ticket_id: string;
@@ -29,6 +29,10 @@ export interface SupportReply {
     | "workflow_blocked"
     | "escalation_pending";
   reason: string | null;
+  ticket?: Pick<
+    TicketDetailRecord,
+    "id" | "title" | "team" | "status" | "priority"
+  > | null;
   handoff: {
     action: string;
     executed: boolean;
@@ -111,13 +115,26 @@ export function parseSupportReply(value: unknown): SupportReply {
       !(handoff.team === undefined || typeof handoff.team === "string")
     )
       return invalid();
-    // A ticket is only claimed when the tool confirmed it and returned its ID.
+    // Match the tool ID to the database record before linking to it.
     if (outcome === "workflow_executed") {
       const ticket = handoff.result;
+      const confirmed = value.ticket;
       if (
         handoff.executed !== true ||
         !value.trace.includes("MCP") ||
         !record(ticket) ||
+        !record(confirmed) ||
+        confirmed.id !== ticket.ticket_id ||
+        !["id", "title", "team"].every(
+          (key) => typeof confirmed[key] === "string" && confirmed[key].trim(),
+        ) ||
+        !oneOf(confirmed.status, [
+          "Open",
+          "In progress",
+          "Resolved",
+          "Escalated",
+        ]) ||
+        !oneOf(confirmed.priority, ["Low", "Medium", "High", "Urgent"]) ||
         !["ticket_id", "title", "status", "team"].every(
           (key) => typeof ticket[key] === "string" && ticket[key],
         ) ||

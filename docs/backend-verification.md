@@ -149,9 +149,8 @@ changed; the workflow executor’s missing final newline was normalized for Ruff
 | Python wheel build/import/resources | Passed |
 
 The browser wrapper and its 20 browser cases are not independent additional
-backend scenarios. Expected failures are not counted as passes. Browser tests
-verify current data flows and simulated chat; they do not establish that shared
-main's chat calls the real agents. All real graph/MCP checks below used actual
+backend scenarios. Expected failures are not counted as passes. Those pre-PR #8 browser tests
+covered the earlier simulator. Default `/chat` now calls the support API. All real graph/MCP checks below used actual
 HTTP services and PostgreSQL; unit doubles are identified separately.
 
 The first isolated Alembic check reflected a qualified version table as an
@@ -207,10 +206,9 @@ closed corpus, not independent generated-answer accuracy.
 
 ### Demo readiness
 
-The backend supports real retrieval and a recognized MCP ticket request with a
-verified common database. It is not evidence that the exact required B/C wording,
-persistent escalation, or real website chat is complete. Noel owns those intent/
-escalation gaps; Santos’s database forwarding fix is verified, while execution
-deadlines and further MCP changes remain his responsibility; the
-frontend developer owns support forwarding and the updated response parser. See
-the [integration contract and startup guide](backend-integration.md#support-orchestration-api).
+After PR #8, default `/chat` uses the support API for retrieval and MCP ticket
+creation. Only `/chat?mode=demo` uses the simulator. Use “Create a ticket for my
+VPN.” for the live demo and open **View ticket** to inspect the saved record.
+The exact scenario B/C wording and persistent escalation remain open with Noel.
+Santos owns MCP execution deadlines. See the
+[integration contract and startup guide](backend-integration.md#support-orchestration-api).
