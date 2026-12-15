@@ -66,6 +66,15 @@ def support_engine(tmp_path_factory):
 
 @pytest.fixture
 def live_api(support_engine, tmp_path):
+    return make_launcher(support_engine, tmp_path)
+
+
+@pytest.fixture
+def ticket_api(migrated_engine, tmp_path):
+    return make_launcher(migrated_engine, tmp_path)
+
+
+def make_launcher(support_engine, tmp_path):
     @contextmanager
     def launch(child_engine=None, api_engine=None, api_public=True):
         parent = api_engine if api_engine is not None else support_engine
@@ -148,9 +157,8 @@ def test_scenario_a_real_knowledge_retrieval(live_api):
     assert all(hit["distanceMetric"] == "cosine" for hit in body["sources"])
 
 
-@pytest.mark.xfail(strict=True, reason="Noel: Intake does not recognize 'a support ticket'")
-def test_scenario_b_exact_ticket_wording(live_api):
-    with live_api() as base:
+def test_scenario_b_exact_ticket_wording(ticket_api):
+    with ticket_api() as base:
         status, body = request(
             base, "/api/support", {"message": "Create a support ticket for my VPN."}
         )
@@ -158,9 +166,9 @@ def test_scenario_b_exact_ticket_wording(live_api):
     assert body["outcome"] == "workflow_executed", body["trace"]
 
 
-def test_recognized_ticket_wording_real_mcp_persistence(live_api, support_engine):
-    before = ticket_count(support_engine)
-    with live_api() as base:
+def test_recognized_ticket_wording_real_mcp_persistence(ticket_api, migrated_engine):
+    before = ticket_count(migrated_engine)
+    with ticket_api() as base:
         status, body = request(base, "/api/support", {"message": "Create a ticket for my VPN."})
         assert status == 200, body
         assert body["trace"] == ["Intake", "Workflow", "MCP"]
@@ -178,22 +186,24 @@ def test_recognized_ticket_wording_real_mcp_persistence(live_api, support_engine
         code, read = request(base, "/api/tickets/" + ticket["id"])
         assert code == 200 and read == ticket
         assert request(base, "/api/tickets?q=" + ticket["id"])[1]["items"][0]["id"] == ticket["id"]
-    with Session(support_engine) as session:
+    with Session(migrated_engine) as session:
         assert session.get(Ticket, ticket["id"]).title == ticket["title"]
-    assert ticket_count(support_engine) == before + 1
+    assert ticket_count(migrated_engine) == before + 1
 
 
-@pytest.mark.xfail(strict=True, reason="Noel: Intake does not recognize still isn't working")
-def test_scenario_c_exact_escalation_wording(live_api, support_engine):
-    before = ticket_count(support_engine)
-    with live_api() as base:
+def test_scenario_c_exact_escalation_wording(ticket_api, migrated_engine):
+    before = ticket_count(migrated_engine)
+    with ticket_api() as base:
         status, body = request(
             base, "/api/support", {"message": "My VPN still isn't working. I need IT support."}
         )
     assert status == 200
-    assert body["outcome"] == "escalation_pending"
-    assert body["handoff"]["executed"] is False and body["ticket"] is None
-    assert ticket_count(support_engine) == before
+    assert body["trace"] == ["Intake", "Escalation", "Workflow", "MCP"]
+    assert body["outcome"] == "workflow_executed"
+    assert body["ticket"]["status"] == "Escalated"
+    assert body["ticket"]["events"][0]["newStatus"] == "Escalated"
+    assert body["ticket"]["id"] == body["handoff"]["result"]["ticket_id"]
+    assert ticket_count(migrated_engine) == before + 1
 
 
 def test_mcp_uses_exported_api_database_despite_conflicting_dotenv(
@@ -257,16 +267,17 @@ def test_real_retrieval_database_failure_is_503(live_api, pg_engine):
     assert body["error"]["code"] == "KNOWLEDGE_UNAVAILABLE"
 
 
-def test_recognized_escalation_is_recommendation_only(live_api, support_engine):
-    before = ticket_count(support_engine)
-    with live_api() as base:
+def test_recognized_escalation_persists(ticket_api, migrated_engine):
+    before = ticket_count(migrated_engine)
+    with ticket_api() as base:
         status, body = request(base, "/api/support", {"message": "VPN still not working"})
     assert status == 200
-    assert body["trace"] == ["Intake", "Escalation"]
-    assert body["outcome"] == "escalation_pending"
-    assert body["handoff"]["executed"] is False
-    assert body["ticket"] is None
-    assert ticket_count(support_engine) == before
+    assert body["trace"] == ["Intake", "Escalation", "Workflow", "MCP"]
+    assert body["outcome"] == "workflow_executed"
+    assert body["ticket"]["status"] == "Escalated"
+    assert body["ticket"]["events"][0]["newStatus"] == "Escalated"
+    assert body["ticket"]["id"] == body["handoff"]["result"]["ticket_id"]
+    assert ticket_count(migrated_engine) == before + 1
 
 
 @pytest.mark.rag
@@ -321,3 +332,15 @@ def test_alembic_check_reports_no_schema_drift(support_engine):
         )
         command.check(config)
         assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002_pgvector"
+
+
+def test_empty_index_routes_all_four_agents_to_mcp(ticket_api, migrated_engine):
+    """A migrated but unseeded index returns no evidence without model downloads."""
+    with ticket_api() as base:
+        status, body = request(base, "/api/support", {"message": "My VPN keeps disconnecting."})
+    assert status == 200, body
+    assert body["trace"] == ["Intake", "Knowledge", "Escalation", "Workflow", "MCP"]
+    assert body["ticket"]["status"] == "Escalated"
+    assert body["ticket"]["priority"] == "High"
+    assert body["ticket"]["team"] == "Network Operations"
+    assert ticket_count(migrated_engine) == 1

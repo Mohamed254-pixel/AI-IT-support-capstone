@@ -2,9 +2,10 @@
 
 Four nodes share a typed request state and conditionally route through LangGraph.
 The Intake node uses deterministic rules, Knowledge uses the existing pgvector
-retriever, Workflow produces an approved-action handoff, and Escalation produces
-a human-review handoff. Workflow and escalation do not execute tools or create
-tickets; Task 2 owns that integration. The graph does not modify the frontend.
+retriever, and Workflow uses the approved MCP ticket executor. Escalation
+for a recognized issue uses the same executor with escalated=True. Ordinary
+tickets start Open. Human review tickets start Escalated with a creation event.
+The API checks the saved record before returning a verified ticket.
 
 ## Setup
 
@@ -52,13 +53,21 @@ was required for the unit tests. Generated content needs independent validation.
 
 ## Integration contract
 
-    Intake -> Knowledge -> guidance or Escalation
-           -> Workflow -> workflow_pending
-           -> Escalation -> escalation_pending
+    Intake -> Workflow -> MCP (Open)
+    Intake -> Escalation -> Workflow -> MCP (Escalated)
+    Intake -> Knowledge -> guidance, or Escalation -> Workflow -> MCP if no match
 
-Task 2 should replace handoff plans with a separately authorized executor and
-return actual tool outcomes, identifiers and audit evidence. Do not execute
-account resets without verified identity. The default frontend chat now connects to POST /api/support and displays actual
-trace and source evidence. See docs/chat-agent-integration.md for setup. All requests are
-stateless; there is no cross-user memory or authenticated session. This remains
-a local synthetic-data prototype, not a production service.
+Try "Create a support ticket for my VPN" and "My VPN still isn't working.
+I need IT support." These write synthetic tickets. No separate person is notified.
+The graph does not update an existing ticket or retry an uncertain write.
+References to existing tickets, missing categories, and detected opt-outs
+prevent automatic creation. A retrieval outage remains an error. Rules cannot
+cover every paraphrase. Repeating a fresh request can create another record.
+Use fictional data only. No real password resets or log checks are authorized.
+
+To test the ticket paths with the local Compose database running in PowerShell:
+
+    $env:TEST_DATABASE_URL="postgresql+psycopg://resolve@127.0.0.1:55433/resolve"
+    python -m pytest tests/integration/test_support_system.py -k "scenario_b or scenario_c or recognized or empty_index_routes" -v
+
+Tests use disposable schemas and launch the real FastAPI and MCP processes.

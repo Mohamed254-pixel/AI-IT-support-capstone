@@ -20,6 +20,8 @@ async def _create_ticket(
     description: str,
     category: str,
     priority: str,
+    *,
+    escalated: bool = False,
 ) -> dict:
     settings = get_settings()
 
@@ -46,6 +48,7 @@ async def _create_ticket(
                         "description": description,
                         "category": category,
                         "priority": priority,
+                        **({"escalated": True} if escalated else {}),
                     },
                 )
 
@@ -81,6 +84,8 @@ def create_ticket_via_mcp(
     description: str,
     category: str,
     priority: str,
+    *,
+    escalated: bool = False,
 ) -> dict:
     """Create a ticket through an MCP client/server session."""
 
@@ -91,6 +96,7 @@ def create_ticket_via_mcp(
                 description=description,
                 category=category,
                 priority=priority,
+                escalated=escalated,
             )
         )
     except MCPToolError:
