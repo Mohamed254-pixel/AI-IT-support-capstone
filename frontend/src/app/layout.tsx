@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     template: "%s | Resolve",
   },
   description:
-    "An interactive university capstone prototype for multi-agent AI IT support. All agents and service data are simulated.",
+    "An interactive university capstone prototype for multi-agent AI IT support. Connected LangGraph support and PostgreSQL knowledge retrieval; service health remains simulated.",
 };
 export default function RootLayout({
   children,

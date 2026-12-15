@@ -289,8 +289,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
         <p className="muted text-sm">
-          Chat and preferences stay in this browser. Ticket changes persist in
-          PostgreSQL.
+          Connected chat history stays on its page; preferences stay in this
+          browser. Ticket changes persist in PostgreSQL.
         </p>
       </Dialog>
     </div>

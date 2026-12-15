@@ -30,7 +30,7 @@ function SettingsForm({ initial }: { initial: Preferences }) {
       key: "showAgents" as const,
       title: "Agent activity panel",
       description:
-        "Show the simulated support team alongside your chat on desktop.",
+        "Show the backend agent trace alongside your chat on desktop.",
       icon: PanelRight,
     },
     {
@@ -159,11 +159,11 @@ function SettingsForm({ initial }: { initial: Preferences }) {
         <div className="settings-body">
           <div className="config-row">
             <span>AI responses</span>
-            <strong>Deterministic sample guidance</strong>
+            <strong>Retrieved evidence by default</strong>
           </div>
           <div className="config-row">
             <span>Agent orchestration</span>
-            <strong>Simulated activity timeline</strong>
+            <strong>LangGraph trace · demo mode available</strong>
           </div>
           <div className="config-row">
             <span>Data persistence</span>
@@ -249,7 +249,10 @@ export default function SettingsPage() {
         title="Settings"
         description="Your preferences, your workspace. A few small things to make support feel simpler."
       />
-      <DemoNote>No authentication or external services are connected.</DemoNote>
+      <DemoNote>
+        Local capstone without authentication. External answer generation is
+        optional and disabled for local verification.
+      </DemoNote>
       <div className="settings-layout">
         {hydrated ? (
           <SettingsForm initial={preferences} />

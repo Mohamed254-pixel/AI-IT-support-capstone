@@ -6,8 +6,9 @@ to human IT staff. The frontend now connects to the **backend, data engineering,
 retrieval foundation** through a server-side Next.js adapter. Task 1 now adds a four-node LangGraph support endpoint with retrieval-grounded
 guidance and optional language-model generation. Santos’s stdio MCP ticket creation
 is implemented. The backend validates support responses and verifies created tickets
-in its own PostgreSQL database. Real authentication and the shared frontend’s
-chat connection remain unfinished. See [support integration](docs/backend-integration.md#support-orchestration-api).
+in its own PostgreSQL database. The website chat calls this endpoint and displays its
+returned trace, evidence and created tickets. Real authentication remains unfinished.
+See [support integration](docs/backend-integration.md#support-orchestration-api).
 
 ## Current architecture
 
@@ -106,8 +107,8 @@ localStorage migration or mock fallback occurs. See [frontend setup and tests](f
 JSON uses camelCase. Lists return `{items,total,limit,offset}` with a maximum page
 size of 100. Error envelopes omit raw submitted values and database details. The frontend uses these routes for tickets, metrics, knowledge retrieval and logs.
 See [frontend local startup](frontend/README.md), [implemented contracts](frontend/docs/api-contracts.md),
-and [integration guide](docs/frontend-backend-integration.md). Website chat/agent animations and service-health indicators remain simulated on shared
-main; the real support API is available independently.
+and [integration guide](docs/frontend-backend-integration.md). Default chat uses the support API; service-health
+indicators and the explicitly selected chat simulator remain simulated.
 
 ## Synthetic data and ingestion
 
@@ -166,5 +167,7 @@ are in [verification](docs/backend-verification.md).
 `backend/data_engineering/` owns generation/validation/loading; `backend/rag/` owns
 chunking, pinned local embeddings, retrieval, and evaluation. Teammates can import
 the retriever directly without adding an HTTP dependency. See the
-[implementation plan](docs/backend-implementation-plan.md). See [Task 1 agent setup and integration](agents/README.md). Actual MCP ticket creation and database URL forwarding are implemented; frontend
-chat compatibility and bounded MCP execution still require their owners’ work.
+[implementation plan](docs/backend-implementation-plan.md). See [Task 1 agent setup and integration](agents/README.md).
+Ticket creation runs through MCP; bounded MCP execution still requires its owner’s work.
+
+Connected chat: [setup, contracts, simulation boundaries and tests](docs/chat-agent-integration.md).

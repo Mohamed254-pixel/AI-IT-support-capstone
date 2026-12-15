@@ -1,3 +1,6 @@
+> Update: default chat now connects to Noel’s graph. See [chat integration](chat-agent-integration.md).
+> Simulation statements below describe Phase 4 and now apply to `/chat?mode=demo`.
+
 # Phase 4 — Resolve frontend/backend integration
 
 ## Implementation

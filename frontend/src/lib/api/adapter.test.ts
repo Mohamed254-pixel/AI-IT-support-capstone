@@ -145,3 +145,32 @@ describe("server adapter", () => {
     } satisfies Partial<ApiError>);
   });
 });
+
+it("forwards support POST to the fixed backend and rejects support GET", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(Response.json({ trace: ["Intake", "Knowledge"] }));
+  vi.stubGlobal("fetch", fetcher);
+  const response = await proxy(
+    new Request("http://localhost:3110/api/resolve/support", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "VPN issue" }),
+    }),
+    ["support"],
+  );
+  expect(response.status).toBe(200);
+  expect(String(fetcher.mock.calls[0][0])).toBe(
+    "http://127.0.0.1:8000/api/support",
+  );
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+    message: "VPN issue",
+  });
+  expect(
+    (
+      await proxy(new Request("http://localhost:3110/api/resolve/support"), [
+        "support",
+      ])
+    ).status,
+  ).toBe(404);
+});

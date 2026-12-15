@@ -14,12 +14,14 @@ export async function proxy(request: Request, path: string[]) {
     path[1] !== "search";
   const metrics = path.join("/") === "dashboard/metrics";
   const search = path.join("/") === "knowledge/search";
+  const support = path.length === 1 && path[0] === "support";
   const allowed =
     request.method === "GET"
       ? collection || detail || metrics
       : request.method === "POST"
         ? path.join("/") === "tickets" ||
           search ||
+          support ||
           path.join("/") === "feedback"
         : request.method === "PATCH" && detail && path[0] === "tickets";
   if (!allowed)
@@ -70,7 +72,7 @@ export async function proxy(request: Request, path: string[]) {
       headers: { "Content-Type": "application/json" },
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(search ? 60000 : 10000),
+      signal: AbortSignal.timeout(search || support ? 60000 : 10000),
     });
     const data = await response.json();
     if (

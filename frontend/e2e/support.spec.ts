@@ -41,7 +41,7 @@ test("all pages render without runtime errors or page overflow", async ({
 test("chat guides, references, workflow preview, escalation and persistence", async ({
   page,
 }, info) => {
-  await page.goto("/chat");
+  await page.goto("/chat?mode=demo");
   await page.getByRole("button", { name: "VPN", exact: true }).click();
   await expect(page.getByText("Understanding your issue…")).toBeVisible();
   await expect(page.getByText("Let’s try this together")).toBeVisible();
@@ -54,7 +54,7 @@ test("chat guides, references, workflow preview, escalation and persistence", as
     .click();
   await expect(page.getByRole("dialog")).toContainText("Sample guide");
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.goto("/chat");
+  await page.goto("/chat?mode=demo");
   await page.getByRole("button", { name: "Still need help" }).click();
   await expect(
     page.getByText("No IT team was contacted.", { exact: false }),
@@ -162,7 +162,7 @@ test("navigation, knowledge search, article feedback, and settings save", async 
 test("chat feedback, new conversation, mobile agent panel, and status controls", async ({
   page,
 }, info) => {
-  await page.goto("/chat");
+  await page.goto("/chat?mode=demo");
   await page
     .getByLabel("Describe your IT issue")
     .fill("My laptop is running slowly");
