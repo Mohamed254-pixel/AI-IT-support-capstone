@@ -22,6 +22,7 @@ def create_ticket(
     description: str,
     category: str,
     priority: str = "Medium",
+    escalated: bool = False,
 ) -> dict:
     """Create a persistent IT support ticket in the approved local ticket system."""
 
@@ -39,7 +40,7 @@ def create_ticket(
             id=f"IT-{uuid.uuid4().hex}",
             user_id=demo_user(db),
             **request.model_dump(),
-            status=TicketStatus.OPEN,
+            status=TicketStatus.ESCALATED if escalated else TicketStatus.OPEN,
             team=assigned_team(request.category),
             created_at=now,
             updated_at=now,

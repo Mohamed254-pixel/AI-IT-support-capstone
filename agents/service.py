@@ -1,7 +1,7 @@
 """Production adapters for the existing synthetic-data backend."""
 
 import os
-from functools import lru_cache
+from functools import lru_cache, partial
 
 from agents.graph import build_graph
 from backend.schemas import SearchHit
@@ -45,4 +45,7 @@ def get_graph():
         retrieve,
         generate_openai if enabled else None,
         workflow_executor=workflow_executor.execute,
+        escalation_executor=WorkflowExecutor(
+            partial(create_ticket_via_mcp, escalated=True)
+        ).execute,
     )

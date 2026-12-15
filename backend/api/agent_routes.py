@@ -114,6 +114,10 @@ def support(request: SupportRequest, db: Session = Depends(get_db)):
                 "The tool reported creation, but database verification is unavailable. "
                 "Check tickets before retrying.",
             ) from None
+        if "Escalation" in result.trace and verified.status.value != "Escalated":
+            raise SupportServiceError(
+                502, "ESCALATION_UNVERIFIED", "Check ticket status before retrying escalation."
+            )
         if not any(event.event_type == "created" for event in verified.events):
             raise SupportServiceError(
                 502, "TICKET_HISTORY_INCOMPLETE", "The reported ticket has no stored creation event"

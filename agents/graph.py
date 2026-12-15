@@ -6,6 +6,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from agents.routing import ESCALATE, TICKET, may_write, normalize
 from backend.domain import Category, Priority, assigned_team
 from backend.schemas import SearchHit
 
@@ -39,7 +40,7 @@ PATTERNS = {
 
 
 def intake(state: SupportState) -> dict:
-    message = state["message"].lower()
+    message = normalize(state["message"])
     category = next((c for c, pattern in PATTERNS.items() if re.search(pattern, message)), None)
     risky = re.search(
         r"phish|ransomware|malware|suspicious|breach|stolen|"
@@ -48,13 +49,11 @@ def intake(state: SupportState) -> dict:
         message,
     )
     urgent = risky or re.search(r"company.wide|all employees|production outage", message)
-    unresolved = re.search(
-        r"still (?:not|cannot|can.t|fails|broken)|didn.t work|human agent|escalate", message
-    )
-    action = re.search(
-        r"create (?:a )?ticket|open (?:a )?ticket|check (?:the )?logs|reset my password", message
-    )
+    unresolved = ESCALATE.search(message)
+    action = TICKET.search(message) or re.search(r"check (?:the )?logs|reset my password", message)
     intent = "escalate" if urgent or unresolved else "workflow" if action else "knowledge"
+    if not may_write(message):
+        intent = "escalate" if urgent or unresolved else "knowledge"
     return {
         "category": category,
         "priority": Priority.URGENT if urgent else Priority.HIGH if unresolved else Priority.MEDIUM,
@@ -68,6 +67,7 @@ def build_graph(
     generate: Generate | None = None,
     max_distance: float = 0.55,
     workflow_executor: WorkflowExecute | None = None,
+    escalation_executor: WorkflowExecute | None = None,
 ):
     """Inject real retrieval and optional generation; no side effects or fake tool success."""
 
@@ -104,16 +104,17 @@ def build_graph(
         }
 
     def workflow(state: SupportState) -> dict:
-        message = state["message"].lower()
+        message = normalize(state["message"])
 
-        action = "check_logs" if "logs" in message else "create_ticket"
-
-        if "reset" in message and "password" in message:
-            action = "identity_verification_required"
+        escalated = "Escalation" in state["trace"]
+        execute = escalation_executor if escalated else workflow_executor
+        action = "create_ticket"
+        if not escalated and not TICKET.search(message):
+            action = "check_logs" if "logs" in message else "identity_verification_required"
 
         trace = state["trace"] + ["Workflow"]
 
-        if workflow_executor is None:
+        if execute is None:
             return {
                 "trace": trace,
                 "outcome": "workflow_pending",
@@ -125,7 +126,7 @@ def build_graph(
                 "answer": "Workflow automation is unavailable.",
             }
 
-        result = workflow_executor(
+        result = execute(
             action,
             state["message"],
             state.get("category"),
@@ -134,13 +135,16 @@ def build_graph(
 
         if result.get("executed"):
             ticket = result["result"]
+            if escalated and ticket.get("status") != "Escalated":
+                raise ValueError("Unconfirmed escalation, check existing tickets before retrying")
+            operation = "created for human review" if escalated else "created successfully"
 
             return {
                 "trace": trace + ["MCP"],
                 "outcome": "workflow_executed",
                 "handoff": result,
                 "answer": (
-                    f"Support ticket {ticket['ticket_id']} was created successfully "
+                    f"Support ticket {ticket['ticket_id']} was {operation} "
                     f"and assigned to {ticket['team']}."
                 ),
             }
@@ -159,6 +163,23 @@ def build_graph(
     def escalation(state: SupportState) -> dict:
         reason = state.get("reason", "Human review requested or required")
         category = state.get("category")
+        # Only explicit escalation or a genuine evidence miss can request a write.
+        # A retrieval outage must retain the API's 503 path.
+        if (
+            escalation_executor is not None
+            and category is not None
+            and may_write(state["message"])
+            and reason != "Knowledge retrieval unavailable"
+            and (state["intent"] == "escalate" or reason == "No sufficiently relevant evidence")
+        ):
+            return {
+                "trace": state["trace"] + ["Escalation"],
+                "intent": "workflow",
+                "reason": reason,
+                "priority": Priority.URGENT
+                if state["priority"] == Priority.URGENT
+                else Priority.HIGH,
+            }
         return {
             "trace": state["trace"] + ["Escalation"],
             "outcome": "escalation_pending",
@@ -196,5 +217,9 @@ def build_graph(
     )
     graph.add_conditional_edges("knowledge", route_knowledge, {END: END, "escalate": "escalate"})
     graph.add_edge("workflow", END)
-    graph.add_edge("escalate", END)
+    graph.add_conditional_edges(
+        "escalate",
+        lambda state: "workflow" if state["intent"] == "workflow" else END,
+        {"workflow": "workflow", END: END},
+    )
     return graph.compile()
