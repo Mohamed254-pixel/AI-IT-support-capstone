@@ -17,6 +17,7 @@ import {
   ThumbsUp,
   Wifi,
 } from "lucide-react";
+import { useBackend } from "./backend-provider";
 import { useDemo } from "./demo-provider";
 import { SupportAgentPanel } from "./agent-panel";
 import { Badge, Dialog, LogoMark } from "./ui";
@@ -48,8 +49,61 @@ const prompts = [
     icon: Package,
   },
 ];
+const headings = {
+  workflow_pending: "Workflow pending",
+  workflow_blocked: "Action not performed",
+  escalation_pending: "Human review pending",
+};
+function Handoff({
+  reply,
+  onManualTicket,
+}: {
+  reply: SupportReply;
+  onManualTicket: () => void;
+}) {
+  if (reply.outcome === "guidance") return null;
+  const ticket = reply.handoff?.result;
+  if (reply.outcome === "workflow_executed" && ticket)
+    return (
+      <section
+        className="callout support-handoff"
+        aria-label="Ticket created through MCP"
+      >
+        <strong>Ticket created through MCP</strong>
+        <p>{ticket.title}</p>
+        <div className="support-metadata">
+          <Badge tone="blue">{ticket.status}</Badge>
+          <Badge>{ticket.priority} priority</Badge>
+          <Badge>{ticket.team}</Badge>
+          <span>{ticket.ticket_id}</span>
+        </div>
+        <Link
+          className="button secondary"
+          href={`/tickets?ticket=${encodeURIComponent(ticket.ticket_id)}`}
+        >
+          View ticket
+        </Link>
+      </section>
+    );
+  return (
+    <div className="callout support-handoff">
+      <strong>
+        {headings[reply.outcome as keyof typeof headings] ?? "Not confirmed"}
+      </strong>
+      <p>
+        No action executed. No ticket or notification was created by the agents.
+      </p>
+      {reply.reason && <p>{reply.reason}</p>}
+      {reply.handoff?.team && <p>Recommended team: {reply.handoff.team}</p>}
+      <button className="button secondary" onClick={onManualTicket}>
+        Create a database ticket
+      </button>
+    </div>
+  );
+}
 export function SupportChat() {
   const { preferences, notify } = useDemo();
+  const { refresh } = useBackend();
   const [messages, setMessages] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,12 +156,14 @@ export function SupportChat() {
         },
       ]);
       setLatest(reply);
+      // Reload dashboard counts and ticket lists so the new ticket appears.
+      if (reply.outcome === "workflow_executed") refresh();
     } catch (cause) {
       // Navigation aborts must not produce a late response in a different conversation.
       if (active.current !== controller) return;
       setError(
         controller.signal.aborted
-          ? "The support request timed out. No workflow or escalation action is confirmed."
+          ? "The support request timed out. A ticket may still have been created; check Tickets before retrying."
           : cause instanceof Error
             ? cause.message
             : "Support is unavailable. Please check the local backend.",
@@ -268,33 +324,10 @@ export function SupportChat() {
                             Executed: {message.reply!.trace.join(" → ")}
                           </span>
                         </div>
-                        {message.reply!.outcome !== "guidance" && (
-                          <div className="callout support-handoff">
-                            <strong>
-                              {message.reply!.outcome === "workflow_pending"
-                                ? "Workflow pending"
-                                : "Human review pending"}
-                            </strong>
-                            <p>
-                              No action executed. No ticket or notification was
-                              created by the agents.
-                            </p>
-                            {message.reply!.reason && (
-                              <p>{message.reply!.reason}</p>
-                            )}
-                            {message.reply!.handoff?.team && (
-                              <p>
-                                Recommended team: {message.reply!.handoff.team}
-                              </p>
-                            )}
-                            <button
-                              className="button secondary"
-                              onClick={() => setNewTicket(true)}
-                            >
-                              Create a database ticket
-                            </button>
-                          </div>
-                        )}
+                        <Handoff
+                          reply={message.reply!}
+                          onManualTicket={() => setNewTicket(true)}
+                        />
                         {!!message.reply!.sources.length && (
                           <section
                             className="support-sources"

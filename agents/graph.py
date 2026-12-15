@@ -26,6 +26,7 @@ class SupportState(TypedDict, total=False):
 
 Retrieve = Callable[[str, int, Category | None], list[SearchHit]]
 Generate = Callable[[str, list[SearchHit]], str]
+WorkflowExecute = Callable[[str, str, Category | None, Priority], dict]
 
 PATTERNS = {
     Category.VPN: r"\bvpn\b|remote access",
@@ -62,7 +63,12 @@ def intake(state: SupportState) -> dict:
     }
 
 
-def build_graph(retrieve: Retrieve, generate: Generate | None = None, max_distance: float = 0.55):
+def build_graph(
+    retrieve: Retrieve,
+    generate: Generate | None = None,
+    max_distance: float = 0.55,
+    workflow_executor: WorkflowExecute | None = None,
+):
     """Inject real retrieval and optional generation; no side effects or fake tool success."""
 
     def knowledge(state: SupportState) -> dict:
@@ -98,16 +104,56 @@ def build_graph(retrieve: Retrieve, generate: Generate | None = None, max_distan
         }
 
     def workflow(state: SupportState) -> dict:
-        # Task 2 owns actual automation/MCP. The handoff is a plan, not execution.
         message = state["message"].lower()
+
         action = "check_logs" if "logs" in message else "create_ticket"
+
         if "reset" in message and "password" in message:
             action = "identity_verification_required"
+
+        trace = state["trace"] + ["Workflow"]
+
+        if workflow_executor is None:
+            return {
+                "trace": trace,
+                "outcome": "workflow_pending",
+                "handoff": {
+                    "action": action,
+                    "executed": False,
+                    "requires_authorization": True,
+                },
+                "answer": "Workflow automation is unavailable.",
+            }
+
+        result = workflow_executor(
+            action,
+            state["message"],
+            state.get("category"),
+            state["priority"],
+        )
+
+        if result.get("executed"):
+            ticket = result["result"]
+
+            return {
+                "trace": trace + ["MCP"],
+                "outcome": "workflow_executed",
+                "handoff": result,
+                "answer": (
+                    f"Support ticket {ticket['ticket_id']} was created successfully "
+                    f"and assigned to {ticket['team']}."
+                ),
+            }
+
         return {
-            "trace": state["trace"] + ["Workflow"],
-            "outcome": "workflow_pending",
-            "handoff": {"action": action, "executed": False, "requires_authorization": True},
-            "answer": "An approved support workflow is needed. No action has been executed.",
+            "trace": trace,
+            "outcome": "workflow_blocked",
+            "handoff": result,
+            "reason": result.get("reason"),
+            "answer": result.get(
+                "reason",
+                "The requested workflow could not be executed.",
+            ),
         }
 
     def escalation(state: SupportState) -> dict:

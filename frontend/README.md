@@ -69,7 +69,7 @@ requires internet; cached inference requires no paid API. See the root README.
 Install the backend `agents` extra and run FastAPI with `RESOLVE_ENABLE_OPENAI=0`
 for local retrieval without paid APIs. Responses show actual returned node traces,
 source passages and distances, with separate labels for extracts, generated
-answers and generation fallback. Workflow/escalation outcomes remain pending;
+answers and generation fallback. Tickets created through MCP are shown with a link; escalations remain pending;
 manual ticket creation is available and does not imply a notification.
 
 The endpoint is stateless. Each message sends only its own text (3–1000 characters).

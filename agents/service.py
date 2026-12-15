@@ -5,6 +5,8 @@ from functools import lru_cache
 
 from agents.graph import build_graph
 from backend.schemas import SearchHit
+from mcp_integration.client import create_ticket_via_mcp
+from workflows.executor import WorkflowExecutor
 
 
 def retrieve(message, top_k, category):
@@ -36,4 +38,11 @@ def generate_openai(message: str, hits: list[SearchHit]) -> str:
 def get_graph():
     # Explicit opt-in. Without an LLM, the graph returns actual retrieved extracts.
     enabled = os.getenv("RESOLVE_ENABLE_OPENAI") == "1"
-    return build_graph(retrieve, generate_openai if enabled else None)
+
+    workflow_executor = WorkflowExecutor(create_ticket_via_mcp)
+
+    return build_graph(
+        retrieve,
+        generate_openai if enabled else None,
+        workflow_executor=workflow_executor.execute,
+    )

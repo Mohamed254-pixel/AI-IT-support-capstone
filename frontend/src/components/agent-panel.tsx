@@ -121,7 +121,9 @@ export function SupportAgentPanel({
   const details = [
     "Classifies category and priority using rules.",
     "Searches the PostgreSQL knowledge index.",
-    "Prepares a handoff; no tools are executed.",
+    trace.includes("MCP")
+      ? "Created a ticket through the MCP tool."
+      : "Runs approved actions; only ticket creation is automated.",
     "Recommends human review; no notification is sent.",
   ];
   return (
@@ -172,8 +174,8 @@ export function SupportAgentPanel({
                   : "No request completed yet"}
           </strong>
           <p>
-            No streaming progress is available. Workflow and escalation handoffs
-            remain pending.
+            No streaming progress is available. Escalations remain pending human
+            review.
           </p>
         </div>
       </div>

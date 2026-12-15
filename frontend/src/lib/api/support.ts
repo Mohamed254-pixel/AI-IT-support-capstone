@@ -6,20 +6,36 @@ import {
 } from "@/lib/types";
 import { ApiError, request } from "./client";
 import type { SearchResult } from "./types";
+/** Ticket fields returned by the MCP create_ticket tool. */
+export interface CreatedTicket {
+  ticket_id: string;
+  title: string;
+  category: Category;
+  priority: Priority;
+  status: string;
+  team: string;
+}
 export interface SupportReply {
   category: Category | null;
   priority: Priority;
   intent: "knowledge" | "workflow" | "escalate";
-  trace: AgentName[];
+  trace: (AgentName | "MCP")[];
   sources: SearchResult["results"];
   answer: string;
-  outcome: "guidance" | "workflow_pending" | "escalation_pending";
+  outcome:
+    | "guidance"
+    | "workflow_pending"
+    | "workflow_executed"
+    | "workflow_blocked"
+    | "escalation_pending";
   reason: string | null;
   handoff: {
     action: string;
-    executed: false;
-    requires_authorization: true;
+    executed: boolean;
+    requires_authorization?: boolean;
     team?: string;
+    reason?: string;
+    result?: CreatedTicket;
   } | null;
   mode: "extractive" | "generated" | "extractive_fallback" | null;
 }
@@ -43,6 +59,8 @@ export function parseSupportReply(value: unknown): SupportReply {
     !oneOf(value.outcome, [
       "guidance",
       "workflow_pending",
+      "workflow_executed",
+      "workflow_blocked",
       "escalation_pending",
     ]) ||
     !oneOf(value.mode, [
@@ -59,9 +77,9 @@ export function parseSupportReply(value: unknown): SupportReply {
   if (
     !Array.isArray(value.trace) ||
     !value.trace.length ||
-    value.trace.length > 4 ||
+    value.trace.length > 5 ||
     !value.trace.every((node) =>
-      oneOf(node, ["Intake", "Knowledge", "Workflow", "Escalation"]),
+      oneOf(node, ["Intake", "Knowledge", "Workflow", "MCP", "Escalation"]),
     )
   )
     return invalid();
@@ -82,24 +100,38 @@ export function parseSupportReply(value: unknown): SupportReply {
     )
   )
     return invalid();
-  if (
-    value.handoff !== null &&
-    (!record(value.handoff) ||
-      typeof value.handoff.action !== "string" ||
-      value.handoff.executed !== false ||
-      value.handoff.requires_authorization !== true ||
-      !(
-        value.handoff.team === undefined ||
-        typeof value.handoff.team === "string"
-      ))
-  )
-    return invalid();
-  if (
-    value.outcome === "guidance"
-      ? value.handoff !== null || !value.sources.length || value.mode === null
-      : value.handoff === null
-  )
-    return invalid();
+  const { handoff, outcome } = value;
+  if (outcome === "guidance") {
+    if (handoff !== null || !value.sources.length || value.mode === null)
+      return invalid();
+  } else {
+    if (
+      !record(handoff) ||
+      typeof handoff.action !== "string" ||
+      !(handoff.team === undefined || typeof handoff.team === "string")
+    )
+      return invalid();
+    // A ticket is only claimed when the tool confirmed it and returned its ID.
+    if (outcome === "workflow_executed") {
+      const ticket = handoff.result;
+      if (
+        handoff.executed !== true ||
+        !value.trace.includes("MCP") ||
+        !record(ticket) ||
+        !["ticket_id", "title", "status", "team"].every(
+          (key) => typeof ticket[key] === "string" && ticket[key],
+        ) ||
+        !oneOf(ticket.category, categories) ||
+        !oneOf(ticket.priority, ["Low", "Medium", "High", "Urgent"])
+      )
+        return invalid();
+    } else if (
+      handoff.executed !== false ||
+      (outcome !== "workflow_blocked" &&
+        handoff.requires_authorization !== true)
+    )
+      return invalid();
+  }
   return value as unknown as SupportReply;
 }
 export async function sendSupport(message: string, signal: AbortSignal) {
@@ -118,4 +150,4 @@ export const modeLabel = (mode: SupportReply["mode"]) =>
       ? "Retrieved excerpts · generation unavailable"
       : mode === "extractive"
         ? "Retrieved excerpts · no LLM generation"
-        : "Agent handoff · pending";
+        : "Agent response";

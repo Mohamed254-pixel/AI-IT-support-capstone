@@ -42,14 +42,15 @@ previous messages. Explicitly restate the issue when asking a follow-up.
 Response fields:
 
 - `category`, `priority`, `intent`: real graph classification, currently rule-based.
-- `trace`: completed node names (`Intake`, `Knowledge`, `Workflow`, `Escalation`).
+- `trace`: completed node names (`Intake`, `Knowledge`, `Workflow`, `MCP`, `Escalation`).
 - `answer`: backend-provided text, rendered as text, never executable markup.
 - `sources`: chunk/document IDs, titles, passages, source references, category,
   cosine distance and its metric. Links open actual knowledge document details.
-- `outcome`: `guidance`, `workflow_pending`, or `escalation_pending`.
-- `reason`, `handoff`, `mode`: nullable backend context. Nested handoff fields use
-  the graph’s actual `requires_authorization` spelling, not a fabricated camelCase
-  alias. The current handoff has `executed:false` and requires authorization.
+- `outcome`: `guidance`, `workflow_executed`, `workflow_blocked`,
+  `workflow_pending`, or `escalation_pending`.
+- `reason`, `handoff`, `mode`: nullable backend context. A `workflow_executed`
+  handoff has `executed:true` and a `result` holding the ticket ID, title,
+  category, priority, status and team returned by the MCP tool.
 
 The client checks this contract before displaying a response. Guidance modes
 are labeled separately: `extractive` is retrieved excerpts without LLM generation;
@@ -66,11 +67,11 @@ Only nodes in the returned trace are marked completed. The most recent request
 owns the panel, and failures clear its trace. Per-message traces stay with their
 corresponding answers.
 
-Workflow and human-review outcomes explicitly state no action, ticket or
-notification was executed. A separate manual ticket form uses the already working
-PostgreSQL creation endpoint; opening the form does not create a record. Neither
-handoff returns a fake ticket ID. Feedback is local and does not change ticket
-status or invent a numeric rating for the feedback API.
+A ticket is shown as created only when the reply has the `MCP` trace step,
+`executed:true` and a ticket ID. The chat links it to `/tickets?ticket=<id>` and
+refreshes ticket counts. Blocked actions and human reviews state that nothing was
+executed, and offer the manual ticket form. Feedback is local and does not change
+ticket status.
 
 Requests use the fixed server-side adapter, same-origin write checks, no-store
 responses and a 60-second upstream timeout. The client allows 65 seconds including
@@ -102,10 +103,10 @@ RUN_FRONTEND_INTEGRATION=1 \
 .venv/bin/python -m pytest tests/integration/test_frontend_stack.py -v -s
 ```
 
-Actual execution of MCP workflows, authorized account actions, persistent chat
-sessions, streaming agent events, real human notifications, authentication and
-LLM quality evaluation remain with the respective team owners. This connection
-adds none of those capabilities or claims.
+Ticket creation is the only automated action. Authorized account actions,
+persistent chat sessions, streaming agent events, human notifications,
+authentication and LLM quality evaluation are not included. A timed-out request
+may still have created a ticket, so check Tickets before retrying.
 
 ## Actual local results — 2026-12-10
 

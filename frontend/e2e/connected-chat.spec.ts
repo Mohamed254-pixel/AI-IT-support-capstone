@@ -61,13 +61,14 @@ test("connected chat retrieves real PostgreSQL evidence and reports actual graph
   );
 });
 
-test("workflow and escalation report pending, never automatic ticket creation", async ({
+test("chat creates MCP tickets and leaves escalations pending", async ({
   page,
 }, info) => {
   await page.goto("/chat");
-  const before = await (
-    await page.request.get("/api/resolve/dashboard/metrics")
-  ).json();
+  const count = async () =>
+    (await (await page.request.get("/api/resolve/dashboard/metrics")).json())
+      .totalTickets as number;
+  const start = await count();
   const ticketWrites: string[] = [];
   page.on("request", (request) => {
     if (
@@ -79,15 +80,18 @@ test("workflow and escalation report pending, never automatic ticket creation", 
   const input = page.getByLabel("Describe your IT issue");
   await input.fill("Create a ticket for VPN");
   await page.getByRole("button", { name: "Send message" }).click();
-  await expect(
-    page.getByText("Workflow pending", { exact: true }),
-  ).toBeVisible();
-  await expect(page.locator(".support-handoff")).toContainText(
-    "No action executed",
+  const card = page.getByRole("region", { name: "Ticket created through MCP" });
+  await expect(card).toContainText("Network");
+  await expect(page.locator(".support-metadata").first()).toContainText(
+    "Intake → Workflow → MCP",
   );
-  await expect(page.locator(".support-metadata")).toContainText(
-    "Intake → Workflow",
+  await expect(card.getByRole("link", { name: "View ticket" })).toHaveAttribute(
+    "href",
+    /\/tickets\?ticket=IT-/,
   );
+  // Other projects share this database, so only require growth.
+  expect(await count()).toBeGreaterThan(start);
+  const before = { totalTickets: await count() };
   await input.fill("I received a suspicious phishing email");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(
