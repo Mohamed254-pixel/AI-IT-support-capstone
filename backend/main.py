@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api.agent_routes import router as agent_router
+from backend.api.errors import SupportServiceError
 from backend.api.routes import router
 from backend.core.config import get_settings
 
@@ -40,7 +41,11 @@ def error_response(status: int, code: str, message: str, fields=None):
 async def http_error(request: Request, error: StarletteHTTPException):
     codes = {404: "NOT_FOUND", 422: "VALIDATION_ERROR", 503: "SERVICE_UNAVAILABLE"}
     return error_response(
-        error.status_code, codes.get(error.status_code, "REQUEST_ERROR"), str(error.detail)
+        error.status_code,
+        error.code
+        if isinstance(error, SupportServiceError)
+        else codes.get(error.status_code, "REQUEST_ERROR"),
+        str(error.detail),
     )
 
 

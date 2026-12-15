@@ -182,8 +182,41 @@ is not a probability or answer confidence score. Exact nearest-neighbor search i
 appropriate for this 18-guide corpus. An ANN/HNSW index is deferred until data and
 latency measurements justify one.
 
-The retriever returns evidence only. LangGraph orchestration, prompt assembly,
-LLM generation, answer citation verification, and MCP execution are future work.
+The retriever returns evidence only. Noel’s LangGraph Knowledge node imports this
+retriever and currently returns extracts by default. Optional generation remains
+separate and is not required for local testing. Santos’s WorkflowExecutor calls
+an actual stdio MCP server for ticket creation. Escalation still recommends human
+review rather than creating a persistent ticket.
+
+## Backend integration boundary
+
+`POST /api/support` validates the graph result against `backend/api/support_schemas.py`.
+FastAPI owns HTTP errors and response validation, not intent rewriting or MCP
+execution policy. Successful workflow responses include a `ticket` read back from
+FastAPI’s configured database, including timestamps and event history. A missing
+record or creation event is rejected instead of being presented as verified success.
+
+```mermaid
+flowchart LR
+  API[FastAPI /api/support] --> G[Noel: LangGraph]
+  G --> K[Knowledge node / existing retriever]
+  K --> PG[(PostgreSQL + pgvector)]
+  G --> W[Santos: WorkflowExecutor]
+  W --> C[MCP ClientSession]
+  C --> S[MCP stdio server]
+  S --> PG
+  G --> V[Backend response validation]
+  V --> R[Read ticket from API database]
+  R --> PG
+```
+
+No schema or ingestion change is needed. See the [API/configuration contract](backend-integration.md#support-orchestration-api)
+and [current verification](backend-verification.md#final-backend-integration).
+The backend’s visibility check detects database mismatch but cannot undo a write
+that an MCP child committed to another database. Santos’s PR #6 now forwards the
+canonical database URL, verified with a conflicting dotenv regression test.
+Execution deadlines, retry policy, and any further MCP client changes remain
+Santos’s responsibility.
 
 Primary implementation references: [pgvector](https://github.com/pgvector/pgvector),
 [pgvector Python/SQLAlchemy](https://github.com/pgvector/pgvector-python), and the
