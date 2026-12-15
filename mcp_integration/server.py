@@ -10,8 +10,10 @@ from backend.db.models import Ticket, TicketEvent, utcnow
 from backend.db.session import get_engine
 from backend.domain import Category, Priority, TicketStatus, assigned_team
 from backend.schemas import TicketCreate
+from mcp_integration.github import create_github_issue
 
 mcp = FastMCP("Resolve IT Support")
+mcp.add_tool(create_github_issue)
 
 
 @mcp.tool()
