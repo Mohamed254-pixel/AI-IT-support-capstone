@@ -36,12 +36,22 @@ class WorkflowExecutor:
 
         title = self._ticket_title(message, category)
 
-        result = self.create_ticket(
-            title,
-            message,
-            category.value,
-            priority.value,
-        )
+        try:
+            result = self.create_ticket(
+                title,
+                message,
+                category.value,
+                priority.value,
+            )
+        except Exception:
+            return {
+                "action": action,
+                "executed": False,
+                "reason": (
+                    "Ticket automation is temporarily unavailable. "
+                    "No ticket was created. Please contact IT support."
+                ),
+            }
 
         return {
             "action": action,

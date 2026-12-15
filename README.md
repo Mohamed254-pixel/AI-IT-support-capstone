@@ -4,8 +4,11 @@ Resolve is a six-person university project for reporting IT problems, finding
 company-documentation guidance, automating approved support tasks, and escalating
 to human IT staff. The frontend now connects to the **backend, data engineering, and
 retrieval foundation** through a server-side Next.js adapter. Task 1 now adds a four-node LangGraph support endpoint with retrieval-grounded
-guidance and optional language-model generation. MCP ticket creation is implemented; real
-authentication remains future work; the frontend chat now calls that endpoint and displays its returned trace and evidence.
+guidance and optional language-model generation. Santos’s stdio MCP ticket creation
+is implemented. The backend validates support responses and verifies created tickets
+in its own PostgreSQL database. The website chat calls this endpoint and displays its
+returned trace, evidence and created tickets. Real authentication remains unfinished.
+See [support integration](docs/backend-integration.md#support-orchestration-api).
 
 ## Current architecture
 
@@ -22,7 +25,11 @@ flowchart LR
   LOAD --> PG
   API --> RETRIEVE[Cosine-distance retrieval — no generated answer]
   RETRIEVE --> PG
-  AGENT[Future Knowledge Agent] -. import retriever .-> RETRIEVE
+  API --> GRAPH[Noel: LangGraph support]
+  GRAPH --> RETRIEVE
+  GRAPH --> EXEC[Santos: WorkflowExecutor]
+  EXEC --> MCP[MCP client / stdio server]
+  MCP --> PG
 ```
 
 PostgreSQL is the only data store. SQLAlchemy 2.x, Psycopg, and Alembic manage
@@ -40,7 +47,7 @@ runs on CPU. Run from the repository root:
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e '.[dev,rag]'
+python -m pip install -e '.[dev,rag,agents]'
 cp -n .env.example .env
 # Preserve any existing .env and configure it instead of overwriting it.
 docker compose -f compose.backend.yaml up -d
@@ -48,7 +55,7 @@ alembic upgrade head
 python -m scripts.generate_data
 python -m scripts.ingest
 python -m scripts.evaluate_rag
-uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+RESOLVE_ENABLE_OPENAI=0 uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Local API: <http://127.0.0.1:8000>; interactive OpenAPI: `/docs`; liveness: `/health`.
@@ -95,13 +102,13 @@ localStorage migration or mock fallback occurs. See [frontend setup and tests](f
 | GET | `/api/dashboard/metrics` | Actual counts from the local database |
 | GET | `/api/logs` | Paginated synthetic logs with service/severity filters |
 | POST | `/api/feedback` | Validated rating/outcome linked to a ticket or interaction |
-| POST | `/api/support` | LangGraph classification, retrieval guidance, MCP ticket creation and escalation handoffs |
+| POST | `/api/support` | Validated LangGraph guidance/workflows; database-verified ticket receipt |
 
 JSON uses camelCase. Lists return `{items,total,limit,offset}` with a maximum page
 size of 100. Error envelopes omit raw submitted values and database details. The frontend uses these routes for tickets, metrics, knowledge retrieval and logs.
 See [frontend local startup](frontend/README.md), [implemented contracts](frontend/docs/api-contracts.md),
-and [integration guide](docs/frontend-backend-integration.md). Default chat now uses the LangGraph endpoint; service-health indicators and
-the explicitly selected chat simulator remain simulated.
+and [integration guide](docs/frontend-backend-integration.md). Default chat uses the support API; service-health
+indicators and the explicitly selected chat simulator remain simulated.
 
 ## Synthetic data and ingestion
 
@@ -151,7 +158,7 @@ are in [verification](docs/backend-verification.md).
 | --- | --- | --- |
 | 1 (repository owner) | Backend, database, data engineering, RAG | `backend/`, `scripts/`, `data/` |
 | 2 | Four agents and LangGraph orchestration | `agents/` |
-| 3 | Approved automation and MCP | `workflows/`, `mcp/` |
+| 3 | Approved automation and MCP | `workflows/`, `mcp_integration/` |
 | 4 | Employee/IT web interface | `frontend/` on PR #1 |
 | 5 | Testing and performance evaluation | `tests/` |
 | 6 | Documentation and architecture | `docs/` |
@@ -160,6 +167,7 @@ are in [verification](docs/backend-verification.md).
 `backend/data_engineering/` owns generation/validation/loading; `backend/rag/` owns
 chunking, pinned local embeddings, retrieval, and evaluation. Teammates can import
 the retriever directly without adding an HTTP dependency. See the
-[implementation plan](docs/backend-implementation-plan.md). See [Task 1 agent setup and integration](agents/README.md). Ticket creation runs through MCP. See [connected chat setup](docs/chat-agent-integration.md).
+[implementation plan](docs/backend-implementation-plan.md). See [Task 1 agent setup and integration](agents/README.md).
+Ticket creation runs through MCP; bounded MCP execution still requires its owner’s work.
 
 Connected chat: [setup, contracts, simulation boundaries and tests](docs/chat-agent-integration.md).
