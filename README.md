@@ -10,6 +10,9 @@ in its own PostgreSQL database. The website chat calls this endpoint and display
 returned trace, evidence and created tickets. Real authentication remains unfinished.
 See [support integration](docs/backend-integration.md#support-orchestration-api).
 
+For a separate VS Code demo, see [Create a GitHub issue through MCP](mcp_integration/README.md#github-issues-in-vs-code).
+The website workflow continues to create only PostgreSQL tickets.
+
 ## Current architecture
 
 ```mermaid

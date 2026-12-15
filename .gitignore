@@ -45,6 +45,7 @@ data/models/
 
 # Editor and operating system files
 .idea/
-.vscode/
+.vscode/*
+!.vscode/mcp.json
 .DS_Store
 *.log
