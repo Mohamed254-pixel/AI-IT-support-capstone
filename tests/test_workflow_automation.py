@@ -89,3 +89,21 @@ def test_create_ticket_requires_recognized_category():
     assert result["action"] == "create_ticket"
     assert "category" in result["reason"].lower()
     assert calls == []
+
+
+def test_mcp_failure_does_not_claim_ticket_was_created():
+    def failing_create_ticket(title, description, category, priority):
+        raise RuntimeError("MCP server unavailable")
+
+    executor = WorkflowExecutor(failing_create_ticket)
+
+    result = executor.execute(
+        action="create_ticket",
+        message="Create a ticket for my VPN disconnecting.",
+        category=Category.VPN,
+        priority=Priority.MEDIUM,
+    )
+
+    assert result["executed"] is False
+    assert result["action"] == "create_ticket"
+    assert "no ticket was created" in result["reason"].lower()
